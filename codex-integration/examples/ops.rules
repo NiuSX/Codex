@@ -1,0 +1,92 @@
+# =====================================================================================
+# Codex 执行策略（execpolicy）样例
+#
+# 语法：Starlark。内置函数：
+#   prefix_rule(pattern=[...], decision="allow|prompt|forbidden",
+#               match=[[...]], not_match=[[...]], justification="...", canonical_matching=bool)
+#   network_rule(host="...", protocol="http|https|...", decision="allow|deny|prompt", justification="...")
+#
+# 存放位置：用户级 $CODEX_HOME/rules/*.rules，或项目级 <repo>/.codex/rules/*.rules
+# 校验：codex execpolicy check --help
+#
+# 这层是「硬白名单」，优先于模型自觉，用来兜住"模型被诱导去跑危险命令"的场景。
+# =====================================================================================
+
+# ---- 只读诊断：直接放行 ----
+prefix_rule(
+    pattern = ["docker", "ps"],
+    decision = "allow",
+    justification = "只读容器列表，日常巡检需要",
+)
+prefix_rule(
+    pattern = ["kubectl", "get"],
+    decision = "allow",
+    justification = "只读集群查询",
+)
+prefix_rule(
+    pattern = ["systemctl", "status"],
+    decision = "allow",
+    justification = "只读服务状态",
+)
+
+# ---- 变更类：必须人工确认 ----
+prefix_rule(
+    pattern = ["systemctl", "restart"],
+    decision = "prompt",
+    justification = "重启服务影响线上流量，必须人工确认",
+)
+prefix_rule(
+    pattern = ["systemctl", "stop"],
+    decision = "prompt",
+    justification = "停止服务影响可用性",
+)
+prefix_rule(
+    pattern = ["kubectl", "apply"],
+    decision = "prompt",
+    justification = "集群变更需要审批",
+)
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "prompt",
+    justification = "推送到远端需要确认目标分支",
+    match = [["git", "push", "origin", "main"]],
+)
+
+# ---- 绝对禁止：直接拒绝，不给模型解释空间 ----
+prefix_rule(
+    pattern = ["rm", "-rf", "/"],
+    decision = "forbidden",
+    justification = "禁止递归删除根目录",
+)
+prefix_rule(
+    pattern = ["dd"],
+    decision = "forbidden",
+    justification = "禁止裸 dd，容易误写磁盘",
+)
+prefix_rule(
+    pattern = ["mkfs"],
+    decision = "forbidden",
+    justification = "禁止格式化文件系统",
+)
+prefix_rule(
+    pattern = ["shutdown"],
+    decision = "forbidden",
+    justification = "主机开关机走设备管理工具，不允许 shell 直连",
+)
+prefix_rule(
+    pattern = ["kubectl", "delete", "namespace"],
+    decision = "forbidden",
+    justification = "禁止删除命名空间",
+)
+
+# ---- 网络策略：只允许访问内部依赖 ----
+# network_rule(host = "pypi.org", protocol = "https", decision = "allow")
+# network_rule(host = "ops.internal.example.com", protocol = "https", decision = "allow")
+# network_rule(host = "169.254.169.254", protocol = "http", decision = "deny",
+#              justification = "禁止访问云元数据服务，防 SSRF 取凭证")
+
+# ---- 提示 ----
+# 1) 规则只作用于 Codex 自己发起的 shell 命令；
+#    你的 MCP server 内部行为不受此约束 —— 那是 server 侧的职责。
+# 2) 宁可写 forbidden，也不要指望审批弹窗：人一困就会点"同意"。
+# 3) 变更后跑一次 `codex execpolicy check` 验证，避免语法错导致策略整份失效。

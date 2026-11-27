@@ -1,0 +1,133 @@
+# =====================================================================================
+# Codex 配置样例：让 Codex 具备「查数据 / 查设置 / 改配置 / 启停设备」能力
+# 放置位置：$CODEX_HOME/config.toml（默认 ~/.codex/config.toml；Windows: C:\Users\<you>\.codex\config.toml）
+#
+# 层级覆盖顺序（后覆盖前）：
+#   package → admin → system → cloud → user → profile → cwd → tree → repo → runtime
+# 项目级（cwd/tree/repo）配置在项目未受信任时会被加载但禁用。
+# =====================================================================================
+
+# --------------------------------- 模型 ---------------------------------
+model = "gpt-5.1-codex-max"          # 具体可用值用 `codex debug models` 查看
+model_reasoning_effort = "medium"    # minimal | low | medium | high | xhigh ...
+model_provider = "openai"
+
+# 私有化网关示例（必须实现 Responses API）
+# [model_providers.corp]
+# name = "Corp Gateway"
+# base_url = "https://llm.corp.example.com/v1"
+# env_key = "CORP_LLM_API_KEY"
+# wire_api = "responses"
+
+# --------------------------------- 安全基线 ---------------------------------
+# 默认：模型判断何时请示；工作区可写；网络关闭
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = true                     # 需要 shell 访问内网服务时打开
+writable_roots = ["D:/work/extra"]        # 工作区之外额外可写目录
+exclude_slash_tmp = false
+
+# 更严的写法（生产排查用）：只读 + 任何命令都要批
+# approval_policy = "untrusted"
+# sandbox_mode = "read-only"
+
+# --------------------------------- 指令注入 ---------------------------------
+project_doc_max_bytes = 32768             # AGENTS.md 读取上限
+# developer_instructions = "所有写操作前必须先展示 diff 并等待用户确认。"
+
+# =====================================================================================
+# MCP：把「你的系统」以工具形式接给 Codex
+# 工具对外全名 = mcp__<server_name>__<tool_name>
+# =====================================================================================
+
+[mcp_servers.ops]
+command = "python"
+args = ["D:/work/codex-integration/examples/mcp_server_ops.py", "--profile", "staging"]
+cwd = "D:/work/codex-integration/examples"
+
+env = { OPS_BASE_URL = "http://127.0.0.1:8080" }
+env_vars = ["OPS_TOKEN"]                  # 敏感值从父进程环境透传，绝不写进配置文件
+
+enabled = true
+required = true                           # 启动失败直接报错，而不是静默降级
+startup_timeout_sec = 20
+tool_timeout_sec = 60
+supports_parallel_tool_calls = false      # 有写操作时不要开并行
+
+# 默认策略：保守（每个工具都要批）。下面再逐个放开只读工具。
+default_tools_approval_mode = "prompt"
+
+# 只暴露白名单里的工具（比 disabled_tools 黑名单安全得多）
+enabled_tools = [
+  "query_devices",
+  "query_events",
+  "get_config",
+  "preview_config_change",
+  "apply_config",
+  "rollback_config",
+  "device_start",
+  "device_stop",
+  "get_operation",
+]
+
+# ---- 只读工具：免打扰 ----
+[mcp_servers.ops.tools.query_devices]
+approval_mode = "approve"
+output_token_limit = 4000
+
+[mcp_servers.ops.tools.query_events]
+approval_mode = "approve"
+output_token_limit = 4000
+
+[mcp_servers.ops.tools.get_config]
+approval_mode = "approve"
+
+[mcp_servers.ops.tools.get_operation]
+approval_mode = "approve"
+
+# ---- 干跑：免打扰（不改状态） ----
+[mcp_servers.ops.tools.preview_config_change]
+approval_mode = "approve"
+
+# ---- 写操作：强制人工确认 ----
+[mcp_servers.ops.tools.apply_config]
+approval_mode = "prompt"
+
+[mcp_servers.ops.tools.rollback_config]
+approval_mode = "prompt"
+
+[mcp_servers.ops.tools.device_start]
+approval_mode = "prompt"
+
+[mcp_servers.ops.tools.device_stop]
+approval_mode = "prompt"
+
+# ---- 另一个 MCP server：HTTP 传输 + OAuth/Bearer ----
+# [mcp_servers.ops_http]
+# url = "https://ops.internal.example.com/mcp"
+# bearer_token_env_var = "OPS_MCP_TOKEN"
+# http_headers = { X-Tenant = "acme" }
+# startup_timeout_sec = 15
+
+# =====================================================================================
+# 其它可选能力
+# =====================================================================================
+
+# 工具过多时按需检索（强烈建议在接入 20+ 工具时开启）
+# 相关配置项见 tools / tool_suggest 章节，按版本可能变化，建议先 `codex features` 查看
+
+# 历史与会话
+# [history]
+# persistence = "save-all"
+
+# 可观测性（接你自己的 tracing）
+# [otel]
+# environment = "prod"
+# exporter = { otlp-http = { endpoint = "http://otel-collector:4318/v1/traces" } }
+
+# 如果是多环境，建议不要在一个文件里塞两套，改用 profile：
+#   codex -p staging "..."
+#   codex -p prod    "..."
+# profile 文件：$CODEX_HOME/staging.config.toml / $CODEX_HOME/prod.config.toml
