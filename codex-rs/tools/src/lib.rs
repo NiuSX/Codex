@@ -1,5 +1,7 @@
 //! Shared tool definitions and Responses API tool primitives that can live
 //! outside `codex-core`.
+//!
+//! 可脱离 core 独立存在的共享工具定义与 Responses API 工具原语。
 
 mod catalog_tool_message;
 mod code_mode;

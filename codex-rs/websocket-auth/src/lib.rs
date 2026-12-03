@@ -27,6 +27,7 @@ const DEFAULT_MAX_CLOCK_SKEW_SECONDS: u64 = 30;
 const MIN_SIGNED_BEARER_SECRET_BYTES: usize = 32;
 const INVALID_AUTHORIZATION_HEADER_MESSAGE: &str = "invalid authorization header";
 
+/// WebSocket 认证相关的命令行参数。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Args)]
 pub struct WebsocketAuthArgs {
     /// Authentication mode for incoming WebSocket connections.
@@ -58,17 +59,20 @@ pub struct WebsocketAuthArgs {
     pub ws_max_clock_skew_seconds: Option<u64>,
 }
 
+/// 认证模式：能力令牌或签名 bearer。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum WebsocketAuthCliMode {
     CapabilityToken,
     SignedBearerToken,
 }
 
+/// WebSocket 认证设置。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WebsocketAuthSettings {
     pub config: Option<WebsocketAuthConfig>,
 }
 
+/// WebSocket 认证配置。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WebsocketAuthConfig {
     CapabilityToken {
@@ -82,6 +86,7 @@ pub enum WebsocketAuthConfig {
     },
 }
 
+/// 能力令牌的来源：文件或哈希。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WebsocketCapabilityTokenSource {
     TokenFile { token_file: AbsolutePathBuf },
@@ -121,6 +126,7 @@ impl std::fmt::Debug for WebsocketAuthMode {
     }
 }
 
+/// 带状态码的认证错误。
 #[derive(Debug)]
 pub struct WebsocketAuthError {
     status_code: StatusCode,
@@ -276,6 +282,7 @@ pub fn policy_from_settings(settings: &WebsocketAuthSettings) -> io::Result<Webs
     Ok(WebsocketAuthPolicy { mode })
 }
 
+/// 判断未认证监听是否暴露在非环回地址上。
 pub fn is_unauthenticated_non_loopback_listener(
     bind_address: SocketAddr,
     policy: &WebsocketAuthPolicy,

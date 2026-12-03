@@ -20,12 +20,14 @@ const RESOURCES_DIRNAME: &str = "codex-resources";
 const STANDALONE_PACKAGES_DIRNAME: &str = "standalone";
 static INSTALL_CONTEXT: OnceLock<InstallContext> = OnceLock::new();
 
+/// 独立安装所在的平台类型。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StandalonePlatform {
     Unix,
     Windows,
 }
 
+/// 安装包的目录布局。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CodexPackageLayout {
     /// The package root that contains the metadata file and layout directories.
@@ -44,12 +46,14 @@ pub struct CodexPackageManifest {
     pub version: Version,
 }
 
+/// 安装上下文：安装方式与包布局。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InstallContext {
     pub method: InstallMethod,
     pub package_layout: Option<CodexPackageLayout>,
 }
 
+/// 安装方式（独立包、包管理器等）。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum InstallMethod {
     Standalone {

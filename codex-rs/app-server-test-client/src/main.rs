@@ -1,3 +1,5 @@
+//! app-server 测试客户端的可执行文件入口。
+
 use anyhow::Result;
 use tokio::runtime::Builder;
 

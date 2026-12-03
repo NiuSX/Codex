@@ -1,6 +1,7 @@
 mod experimental_api;
 mod precomputed_exports;
 mod protocol;
+/// app-server 的 JSON-RPC 风格请求/响应封装（非严格 2.0）。
 pub mod rpc;
 
 pub use experimental_api::*;

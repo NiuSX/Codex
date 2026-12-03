@@ -1,3 +1,5 @@
+//! 进程级诊断指标（Gauge）的注册与更新。
+
 use std::sync::Mutex;
 use std::sync::Once;
 use std::sync::atomic::AtomicU64;

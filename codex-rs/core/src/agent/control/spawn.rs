@@ -1,3 +1,5 @@
+//! 代理派生的主流程：配置继承、历史 fork、驻留预留与子线程创建。
+
 use super::residency::is_v2_resident_session_source;
 use super::spawn_guard::PendingSpawn;
 use super::spawn_guard::SpawnOwner;
@@ -30,20 +32,17 @@ use std::time::Instant;
 use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
+/// 内置的代理昵称候选列表，每行一个名字。
 const AGENT_NAMES: &str = include_str!("../../../assets/agent/agent_names.txt");
 
-/// Initial input delivered after a spawned agent acquires execution capacity.
-///
-/// V2 communication spawns keep the communication and its context paired so centralized
-/// submission and lifecycle logging cannot receive one without the other. Other spawn sources
-/// provide user input directly, making an uncontextualized inter-agent communication
-/// unrepresentable.
+/// 派生成功后要投递的初始输入：用户输入，或带上下文的代理间通信。
 #[allow(clippy::large_enum_variant)]
 pub(super) enum SpawnInitialInput {
     UserInput(Vec<ResolvedUserInput>),
     InterAgentCommunication(InterAgentCommunication, AgentCommunicationContext),
 }
 
+/// 在配置快照上补全推理强度等派生默认值。
 pub(in crate::agent) async fn effective_spawn_config(
     thread: &CodexThread,
 ) -> CodexResult<ThreadConfigSnapshot> {
@@ -59,6 +58,7 @@ pub(in crate::agent) async fn effective_spawn_config(
     Ok(config)
 }
 
+/// 把内置昵称文件解析成候选列表。
 fn default_agent_nickname_list() -> Vec<&'static str> {
     AGENT_NAMES
         .lines()
@@ -67,6 +67,7 @@ fn default_agent_nickname_list() -> Vec<&'static str> {
         .collect()
 }
 
+/// 优先使用角色配置的昵称候选，否则回退到默认列表。
 pub(super) fn agent_nickname_candidates(config: &Config, role_name: Option<&str>) -> Vec<String> {
     let role_name = role_name.unwrap_or(DEFAULT_ROLE_NAME);
     if let Some(candidates) =
@@ -81,6 +82,7 @@ pub(super) fn agent_nickname_candidates(config: &Config, role_name: Option<&str>
         .collect()
 }
 
+/// 返回新子代理的历史模式与可继承的动态工具。
 pub(in crate::agent) async fn fresh_child_history_and_tools(
     parent: &CodexThread,
     config: &Config,
@@ -97,6 +99,7 @@ pub(in crate::agent) async fn fresh_child_history_and_tools(
     )
 }
 
+/// 仅在 V2 且开启开关时，把父线程的动态工具传给子代理。
 pub(in crate::agent) async fn inherited_dynamic_tools(
     parent: &CodexThread,
     config: &Config,
@@ -111,8 +114,9 @@ pub(in crate::agent) async fn inherited_dynamic_tools(
     }
 }
 
+/// 派生、恢复与代理身份还原的对外操作。
 impl LocalAgentControl {
-    /// Restore persisted V2 agent identities without reopening their runtimes.
+    /// 从持久化图中还原 V2 子代理身份，不重新加载运行时。
     pub(crate) async fn restore_v2_agent_metadata(
         &self,
         config: &Config,
@@ -145,6 +149,7 @@ impl LocalAgentControl {
             .await;
     }
 
+    /// 并发读取已存储的线程，并按图序占用代理路径与昵称。
     pub(super) async fn restore_agent_identities(
         &self,
         config: &Config,
@@ -205,7 +210,7 @@ impl LocalAgentControl {
         }
     }
 
-    /// Spawn a new agent thread and submit the initial prompt.
+    /// （测试用）派生子代理并返回其线程 ID。
     #[cfg(test)]
     pub(crate) async fn spawn_agent(
         &self,
@@ -223,6 +228,7 @@ impl LocalAgentControl {
         Ok(spawned_agent.thread_id)
     }
 
+    /// 校验已加载的 V2 子线程确实归属于给定父线程。
     fn validate_loaded_v2_child(
         &self,
         thread: &CodexThread,
@@ -244,8 +250,7 @@ impl LocalAgentControl {
         )))
     }
 
-    /// A provided parent enables owner-validated reloads; `None` preserves sender-driven reloads.
-    /// Keep the returned residency pin until the caller has submitted its input.
+    /// 确保 V2 子代理已加载，返回需持有到输入提交完成的驻留锁。
     pub(crate) async fn ensure_v2_agent_loaded(
         &self,
         mut config: Config,
@@ -664,6 +669,7 @@ impl LocalAgentControl {
         }
     }
 
+    /// 派生的主流程：预留名额、继承配置、写图边、建线程并投递初始输入。
     pub(super) async fn spawn_agent_internal(
         &self,
         config: Config,
@@ -1086,7 +1092,7 @@ impl LocalAgentControl {
         Ok((agent, config))
     }
 
-    /// Resume an existing agent thread from a recorded rollout file.
+    /// 从 rollout 恢复代理线程，并递归恢复其子线程。
     pub(crate) async fn resume_agent_from_rollout(
         &self,
         config: Config,
@@ -1163,6 +1169,7 @@ impl LocalAgentControl {
         Ok(resumed_thread_id)
     }
 
+    /// 恢复单个线程：读取历史、重建元数据并登记图边。
     async fn resume_single_agent_from_rollout(
         &self,
         config: Config,

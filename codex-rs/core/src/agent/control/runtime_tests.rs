@@ -1,3 +1,5 @@
+//! 运行时关闭流程与失败上报的单元测试。
+
 use super::*;
 use crate::thread_manager::default_thread_id_generator;
 use codex_protocol::error::CodexErrorDetails;
@@ -7,6 +9,7 @@ use pretty_assertions::assert_eq;
 use tokio::sync::Barrier;
 use tokio::sync::oneshot;
 
+/// 构造一个不带管理器与预算的测试用运行时。
 fn runtime() -> LocalAgentRuntime {
     LocalAgentRuntime::new(
         Weak::default(),
@@ -15,6 +18,7 @@ fn runtime() -> LocalAgentRuntime {
     )
 }
 
+/// 清收任务被中止时，关闭报告应记录操作名与线程 ID。
 #[tokio::test]
 async fn aborted_teardown_reports_operation_and_thread() {
     let runtime = runtime();
@@ -69,6 +73,7 @@ async fn aborted_teardown_reports_operation_and_thread() {
     ));
 }
 
+/// 正常完成清收不应影响树的关闭结果。
 #[tokio::test]
 async fn completed_teardown_does_not_fail_tree_shutdown() {
     let runtime = runtime();
@@ -83,6 +88,7 @@ async fn completed_teardown_does_not_fail_tree_shutdown() {
     assert!(shutdown.wait().await.is_ok());
 }
 
+/// 报告展示只保留安全的原因分类，不泄露原始错误内容。
 #[tokio::test]
 async fn report_display_includes_safe_cause_without_raw_error_payload() {
     let runtime = runtime();
@@ -126,6 +132,7 @@ async fn report_display_includes_safe_cause_without_raw_error_payload() {
     assert!(!displayed.contains(raw_payload));
 }
 
+/// 克隆出的守卫先记录自身上下文，再释放成员名额。
 #[tokio::test]
 async fn cloned_guard_reports_its_own_context_before_releasing_membership() {
     let runtime = runtime();
@@ -160,6 +167,7 @@ async fn cloned_guard_reports_its_own_context_before_releasing_membership() {
     );
 }
 
+/// 并发写入的失败记录对每个等待者保持一致。
 #[tokio::test]
 async fn concurrent_failures_are_retained_for_every_waiter() {
     let runtime = runtime();
@@ -226,6 +234,7 @@ async fn concurrent_failures_are_retained_for_every_waiter() {
     );
 }
 
+/// 失败数量超过上限时，只额外统计省略条数。
 #[tokio::test]
 async fn failure_report_counts_omitted_failures() {
     let runtime = runtime();

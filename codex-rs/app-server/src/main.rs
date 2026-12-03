@@ -1,5 +1,7 @@
 #![recursion_limit = "256"]
 
+//! app-server 可执行文件入口。
+
 use clap::Parser;
 use codex_app_server::AppServerCodeModeHostArgs;
 use codex_app_server::AppServerRuntimeOptions;

@@ -60,6 +60,7 @@ pub const MAX_WALK_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 /// Per-entry or per-error overhead charged to the walk response budget.
 pub const WALK_RESPONSE_ITEM_OVERHEAD_BYTES: usize = 64;
 
+/// 读取文件的选项。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReadFileOptions {
     pub follow_symlinks: bool,
@@ -73,6 +74,7 @@ impl Default for ReadFileOptions {
     }
 }
 
+/// 写入文件的选项。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WriteFileOptions {
     pub follow_symlinks: bool,
@@ -86,6 +88,7 @@ impl Default for WriteFileOptions {
     }
 }
 
+/// 读取元数据的选项。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GetMetadataOptions {
     pub follow_symlinks: bool,
@@ -99,12 +102,14 @@ impl Default for GetMetadataOptions {
     }
 }
 
+/// 创建目录的选项。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CreateDirectoryOptions {
     pub recursive: bool,
     pub follow_symlinks: bool,
 }
 
+/// 删除操作的选项。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RemoveOptions {
     pub recursive: bool,
@@ -112,11 +117,13 @@ pub struct RemoveOptions {
     pub follow_symlinks: bool,
 }
 
+/// 复制操作的选项。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CopyOptions {
     pub recursive: bool,
 }
 
+/// 文件元数据。
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileMetadata {
@@ -129,6 +136,7 @@ pub struct FileMetadata {
     pub modified_at_ms: i64,
 }
 
+/// 目录项。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReadDirectoryEntry {
     pub file_name: String,
@@ -186,6 +194,7 @@ pub struct WalkOutcome {
     pub truncated: bool,
 }
 
+/// 沙箱路径条目：具体路径或 glob 模式。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ExecFileSystemPath {
@@ -214,6 +223,7 @@ impl From<ExecFileSystemPath> for FileSystemPath {
     }
 }
 
+/// 沙箱文件系统条目：路径与访问模式。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ExecFileSystemSandboxEntry {
     pub path: ExecFileSystemPath,
@@ -242,6 +252,7 @@ impl From<ExecFileSystemSandboxEntry> for FileSystemSandboxEntry {
     }
 }
 
+/// 执行时托管的文件系统权限。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ExecManagedFileSystemPermissions {
@@ -594,6 +605,7 @@ impl WireFileSystemSandboxContext {
     }
 }
 
+/// 文件系统操作的结果别名。
 pub type FileSystemResult<T> = io::Result<T>;
 
 /// Future returned by [`ExecutorFileSystem`] operations.

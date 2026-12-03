@@ -1,3 +1,5 @@
+//! 共享 HTTP 客户端的构造与策略。
+
 use url::Host;
 use url::Url;
 

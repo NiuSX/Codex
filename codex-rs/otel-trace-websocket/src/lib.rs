@@ -3,6 +3,8 @@
 //! Forwarding is best effort: disconnected or lagging clients lose batches.
 //! Callers must flush their trace provider before dropping the bridge.
 //! Dropping the bridge aborts its listeners without draining queued batches.
+//!
+//! 把本地 OTLP trace 批量转发到独立的 WebSocket 监听端。
 
 use std::net::SocketAddr;
 

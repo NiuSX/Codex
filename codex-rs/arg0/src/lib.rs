@@ -22,6 +22,7 @@ const APPLY_PATCH_ARG0: &str = "apply_patch";
 const MISSPELLED_APPLY_PATCH_ARG0: &str = "applypatch";
 const LOCK_FILENAME: &str = ".lock";
 
+/// arg0 多路派发所需的可执行文件路径。
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Arg0DispatchPaths {
     /// Stable path to the current Codex executable for child re-execs.
@@ -58,6 +59,7 @@ impl Arg0PathEntryGuard {
     }
 }
 
+/// 按调用名（arg0）派发到对应的子命令实现。
 pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
     #[cfg(target_os = "linux")]
     codex_utils_pty::init_spawn_helper(std::env::args_os());

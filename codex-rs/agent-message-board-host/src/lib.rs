@@ -5,6 +5,8 @@
 //! recipients during lookup. Notifications use ordinary agent-message scheduling.
 //! The opt-in local MCP mode uses the generic injection entry point for delivery.
 //! Permanent board deletion uses the thread store's existing host cleanup callback.
+//!
+//! 通过 Core 公共运行时接口向代理提供消息板能力。
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

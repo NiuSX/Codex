@@ -9,13 +9,17 @@ use std::time::Instant;
 use serde::Deserialize;
 use serde::Serialize;
 
+/// 从工具列表反推用户可用的连接器。
 pub mod accessible;
 mod app_info;
 mod app_tool_policy;
 mod connector_runtime;
 mod directory_cache;
+/// 连接器过滤规则。
 pub mod filter;
+/// 多来源连接器列表的去重合并。
 pub mod merge;
+/// 连接器展示名与 @ 提及名的生成。
 pub mod metadata;
 mod metadata_store;
 mod plugin_config;
@@ -59,6 +63,7 @@ pub const CONNECTORS_CACHE_TTL: Duration = Duration::from_secs(3600);
 /// TTL for app/read metadata; it starts aligned with the connector directory cache.
 pub const CONNECTOR_METADATA_CACHE_TTL: Duration = CONNECTORS_CACHE_TTL;
 
+/// 连接器目录缓存的键。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConnectorDirectoryCacheKey {
     chatgpt_base_url: String,
@@ -93,6 +98,7 @@ struct CachedConnectorDirectory {
 static CONNECTOR_DIRECTORY_CACHE: LazyLock<StdMutex<Option<CachedConnectorDirectory>>> =
     LazyLock::new(|| StdMutex::new(None));
 
+/// 目录列表的分页响应。
 #[derive(Debug, Deserialize)]
 pub struct DirectoryListResponse {
     apps: Vec<DirectoryApp>,
@@ -100,6 +106,7 @@ pub struct DirectoryListResponse {
     next_token: Option<String>,
 }
 
+/// 目录中的一个应用条目。
 #[derive(Debug, Deserialize, Clone)]
 pub struct DirectoryApp {
     id: String,
@@ -122,6 +129,7 @@ pub struct DirectoryApp {
     visibility: Option<String>,
 }
 
+/// 读取已缓存的连接器目录。
 pub fn cached_directory_connectors(
     cache_context: &ConnectorDirectoryCacheContext,
 ) -> Option<Arc<[AppInfo]>> {
@@ -169,6 +177,7 @@ fn unexpired_directory_connectors_in_memory(
     None
 }
 
+/// 分页拉取全部连接器，支持自定义取页回调。
 pub async fn list_all_connectors_with_options<F, Fut>(
     cache_context: ConnectorDirectoryCacheContext,
     is_workspace_account: bool,

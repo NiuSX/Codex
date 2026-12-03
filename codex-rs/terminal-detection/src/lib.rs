@@ -3,6 +3,8 @@
 //! This module feeds terminal metadata into OpenTelemetry user-agent logging and into
 //! terminal-specific configuration choices in the TUI. Detection reads the
 //! environment and stdout capabilities without executing helpers from PATH.
+//!
+//! 终端能力探测。
 
 use std::sync::OnceLock;
 

@@ -77,6 +77,7 @@ pub fn device_supported() -> bool {
     }
 }
 
+/// 按平台返回用户验证提供器。
 pub fn platform_provider(
     namespace: UserVerificationKeyNamespace,
 ) -> Arc<dyn UserVerificationProvider> {

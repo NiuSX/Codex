@@ -1,4 +1,6 @@
 //! Public facade for thread management APIs built on `codex-core`.
+//!
+//! 基于 codex-core 的线程管理对外门面。
 
 #![deny(private_bounds, private_interfaces, unreachable_pub)]
 

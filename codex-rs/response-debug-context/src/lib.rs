@@ -8,6 +8,7 @@ const CF_RAY_HEADER: &str = "cf-ray";
 const AUTH_ERROR_HEADER: &str = "x-openai-authorization-error";
 const X_ERROR_JSON_HEADER: &str = "x-error-json";
 
+/// 响应调试上下文：请求 ID、边缘节点等。
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ResponseDebugContext {
     pub request_id: Option<String>,
@@ -16,6 +17,7 @@ pub struct ResponseDebugContext {
     pub auth_error_code: Option<String>,
 }
 
+/// 从传输错误中提取调试上下文。
 pub fn extract_response_debug_context(transport: &TransportError) -> ResponseDebugContext {
     match transport {
         TransportError::Http {
@@ -26,6 +28,7 @@ pub fn extract_response_debug_context(transport: &TransportError) -> ResponseDeb
     }
 }
 
+/// 从响应头提取调试上下文。
 pub fn extract_response_debug_context_from_headers(
     headers: &http::HeaderMap,
 ) -> ResponseDebugContext {
@@ -56,6 +59,7 @@ pub fn extract_response_debug_context_from_headers(
     context
 }
 
+/// 从 API 错误中提取调试上下文。
 pub fn extract_response_debug_context_from_api_error(error: &ApiError) -> ResponseDebugContext {
     match error {
         ApiError::Transport(transport) => extract_response_debug_context(transport),
@@ -63,6 +67,7 @@ pub fn extract_response_debug_context_from_api_error(error: &ApiError) -> Respon
     }
 }
 
+/// 把传输错误归一化为可上报的文本。
 pub fn telemetry_transport_error_message(error: &TransportError) -> String {
     match error {
         TransportError::Http { status, .. } => format!("http {}", status.as_u16()),
@@ -76,6 +81,7 @@ pub fn telemetry_transport_error_message(error: &TransportError) -> String {
     }
 }
 
+/// 把 API 错误归一化为可上报的文本。
 pub fn telemetry_api_error_message(error: &ApiError) -> String {
     match error {
         ApiError::Transport(transport) => telemetry_transport_error_message(transport),

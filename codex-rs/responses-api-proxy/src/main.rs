@@ -6,6 +6,7 @@ fn pre_main() {
     codex_process_hardening::pre_main_hardening();
 }
 
+/// Responses API 转发代理的命令行入口。
 pub fn main() -> anyhow::Result<()> {
     let args = ResponsesApiProxyArgs::parse();
     codex_responses_api_proxy::run_main(args)

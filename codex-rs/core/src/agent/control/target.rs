@@ -1,5 +1,6 @@
 //! Resolves controller targets using the caller's registered identity.
 //! Legacy callers can still supply their captured session source for path resolution.
+//! 按调用方身份解析控制器目标：线程 ID 或代理路径。
 
 use super::LocalAgentControl;
 use super::LocalAgentRuntime;
@@ -10,7 +11,9 @@ use codex_protocol::error::CodexErr;
 use codex_protocol::error::Result as CodexResult;
 use codex_protocol::protocol::SessionSource;
 
+/// 按目标类型解析出线程 ID。
 impl LocalAgentControl {
+    /// 线程 ID 直接返回；代理引用按调用方路径解析。
     pub(crate) fn resolve_target(
         &self,
         caller: ThreadId,
@@ -29,7 +32,9 @@ impl LocalAgentControl {
     }
 }
 
+/// 基于代理路径引用的解析逻辑。
 impl LocalAgentRuntime {
+    /// 用调用方会话来源中的代理路径解析引用。
     pub(crate) async fn resolve_agent_reference(
         &self,
         _current_thread_id: ThreadId,
@@ -42,6 +47,7 @@ impl LocalAgentRuntime {
         self.resolve_path_reference(&current_agent_path, agent_reference)
     }
 
+    /// 先把引用解析成绝对路径，再到注册表中查线程 ID。
     pub(super) fn resolve_path_reference(
         &self,
         current_agent_path: &AgentPath,

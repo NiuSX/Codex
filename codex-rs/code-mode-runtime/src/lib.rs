@@ -1,3 +1,5 @@
+//! code-mode 的运行时实现。
+
 mod cell_actor;
 mod output;
 mod runtime;

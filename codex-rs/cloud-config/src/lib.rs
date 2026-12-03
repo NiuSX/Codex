@@ -2,6 +2,8 @@
 //!
 //! This crate owns transport, caching, and refresh behavior for cloud-delivered
 //! config data. Parsing and composition remain in `codex-config`.
+//!
+//! 云端下发的配置数据及其传输、缓存与刷新。
 
 mod backend;
 mod bundle_loader;

@@ -214,6 +214,7 @@ pub struct RealtimeSessionInputMetadata {
     pub source_event_ids: Vec<String>,
 }
 
+/// 重放图片时的来源信息。
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, JsonSchema)]
 pub struct ImageReplaySource {
     pub prepared_url_digest: Vec<u8>,
@@ -589,6 +590,7 @@ mod rollout_payload;
 pub use guardian_history::GuardianHistoryCheckpoint;
 pub use guardian_history::GuardianRetainedOmissions;
 
+/// 压缩后的条目与替换历史。
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompactedItem {
     pub message: String,
@@ -677,6 +679,7 @@ pub struct RolloutLine {
     pub item: RolloutItem,
 }
 
+/// 恢复会话所需的历史数据。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ResumedHistory {
     pub conversation_id: ThreadId,
@@ -687,6 +690,7 @@ pub struct ResumedHistory {
     pub rollout_path: Option<PathBuf>,
 }
 
+/// 新会话的初始历史来源。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub enum InitialHistory {
     New,

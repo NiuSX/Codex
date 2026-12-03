@@ -58,6 +58,7 @@ const HISTORY_SOFT_CAP_RATIO: f64 = 0.8;
 const MAX_RETRIES: usize = 10;
 const RETRY_SLEEP: Duration = Duration::from_millis(100);
 
+/// 一条历史记录。
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct HistoryEntry {
     pub session_id: String,
@@ -65,6 +66,7 @@ pub struct HistoryEntry {
     pub text: String,
 }
 
+/// 历史持久化的配置。
 #[derive(Debug, Clone, PartialEq)]
 pub struct HistoryConfig {
     pub codex_home: PathBuf,

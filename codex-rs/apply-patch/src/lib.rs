@@ -71,6 +71,7 @@ impl Default for ApplyPatchOptions {
     }
 }
 
+/// 补丁应用错误：解析失败或 IO 失败。
 #[derive(Debug, Error, PartialEq)]
 pub enum ApplyPatchError {
     #[error(transparent)]
@@ -108,6 +109,7 @@ impl From<&std::io::Error> for ApplyPatchError {
     }
 }
 
+/// 带上下文的 IO 错误。
 #[derive(Debug, Error)]
 #[error("{context}: {source}")]
 pub struct IoError {
@@ -132,6 +134,7 @@ pub struct ApplyPatchArgs {
     pub environment_id: Option<String>,
 }
 
+/// 待应用的单个文件变更。
 #[derive(Debug, PartialEq)]
 pub enum ApplyPatchFileChange {
     Add {
@@ -148,6 +151,7 @@ pub enum ApplyPatchFileChange {
     },
 }
 
+/// `apply_patch` 调用的校验结果。
 #[derive(Debug, PartialEq)]
 pub enum MaybeApplyPatchVerified {
     /// `argv` corresponded to an `apply_patch` invocation, and these are the
@@ -258,6 +262,7 @@ pub struct AppliedPatchChange {
     pub change: AppliedPatchFileChange,
 }
 
+/// 已应用的文件变更结果。
 #[derive(Clone, Debug, PartialEq)]
 pub enum AppliedPatchFileChange {
     Add {

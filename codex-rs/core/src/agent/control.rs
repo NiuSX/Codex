@@ -1,3 +1,5 @@
+//! 本地代理控制器的模块根：`LocalAgentControl` 门面、代理间通信投递与派生辅助。
+
 use crate::TurnInputRequest;
 use crate::TurnInputSubmission;
 use crate::TurnStartOptions;
@@ -68,6 +70,7 @@ pub(in crate::agent) use spawn::inherited_dynamic_tools;
 pub(in crate::agent) use spawn_guard::PendingSpawn;
 pub(in crate::agent) use spawn_guard::SpawnOwner;
 
+// 子模块按职责拆分：api 对外接口、runtime 运行时状态、spawn 派生、residency 驻留与 mailbox 邮箱等。
 mod api;
 mod budget;
 mod completion;
@@ -105,6 +108,7 @@ pub(crate) struct LocalAgentControl {
     pub(crate) runtime: LocalAgentRuntime,
 }
 
+/// 为控制器提供默认实例：无父管理器、默认线程 ID 生成器、不配置预算。
 impl Default for LocalAgentControl {
     fn default() -> Self {
         Self::new(
@@ -115,6 +119,7 @@ impl Default for LocalAgentControl {
     }
 }
 
+/// 控制器的主体操作：投递输入、转发代理间通信、查询状态与列举存活代理。
 impl LocalAgentControl {
     /// Construct a new `LocalAgentControl` that can spawn/message agents via the given manager state.
     pub(crate) fn new(
@@ -128,12 +133,14 @@ impl LocalAgentControl {
         }
     }
 
+    /// 绑定会话 ID 与最大线程数，并初始化执行并发限制器。
     pub(crate) fn with_session_id(mut self, session_id: SessionId, max_threads: usize) -> Self {
         self.session_id = session_id;
         self.runtime.agent_execution_limiter.initialize(max_threads);
         self
     }
 
+    /// 返回本控制器所属的会话 ID。
     pub(crate) fn session_id(&self) -> SessionId {
         self.session_id
     }
@@ -171,6 +178,7 @@ impl LocalAgentControl {
             .await
     }
 
+    /// 向指定代理投递代理间通信；需要触发新一轮时先做执行容量校验。
     pub(crate) async fn send_inter_agent_communication(
         &self,
         agent_id: ThreadId,
@@ -195,6 +203,7 @@ impl LocalAgentControl {
         .await
     }
 
+    /// 为子代理活动项补发 ItemStarted 与 ItemCompleted 事件及对应的旧版事件。
     pub(crate) async fn emit_sub_agent_activity(
         &self,
         thread_id: ThreadId,
@@ -245,6 +254,7 @@ impl LocalAgentControl {
         Ok(())
     }
 
+    /// 容量校验通过后的通信提交入口，当前直接转交真正提交逻辑。
     async fn send_inter_agent_communication_after_capacity_check(
         &self,
         agent_id: ThreadId,
@@ -263,6 +273,7 @@ impl LocalAgentControl {
         .await
     }
 
+    /// 在已加载线程或淘汰邮箱之间选择投递路径，并保持驻留锁到投递完成。
     async fn submit_inter_agent_communication(
         &self,
         agent_id: ThreadId,
@@ -357,6 +368,7 @@ impl LocalAgentControl {
         .await
     }
 
+    /// 代理内部死亡时清理线程、驻留与派生登记，然后返回原始结果。
     async fn handle_thread_request_result(
         &self,
         agent_id: ThreadId,
@@ -386,10 +398,12 @@ impl LocalAgentControl {
         thread.agent_status().await
     }
 
+    /// 从注册表读取代理元数据，不加载运行时。
     pub(crate) fn get_agent_metadata(&self, agent_id: ThreadId) -> Option<AgentMetadata> {
         self.runtime.registry.agent_metadata_for_thread(agent_id)
     }
 
+    /// 按路径前缀列举存活代理，根代理排在最前。
     pub(crate) async fn list_agents(
         &self,
         current_session_source: &SessionSource,
@@ -597,6 +611,7 @@ impl LocalAgentControl {
         });
     }
 
+    /// 在派生预留中占用代理路径与昵称，生成代理元数据。
     fn prepare_agent_metadata(
         &self,
         reservation: &mut crate::agent::registry::SpawnReservation,
@@ -622,6 +637,7 @@ impl LocalAgentControl {
         })
     }
 
+    /// 组装子代理的会话来源与元数据；深度为 1 时登记根线程。
     #[allow(clippy::too_many_arguments)]
     fn prepare_thread_spawn(
         &self,
@@ -653,6 +669,7 @@ impl LocalAgentControl {
         Ok((session_source, agent_metadata))
     }
 
+    /// 从父线程继承环境快照；没有父线程时返回空。
     async fn inherited_environments_for_source(
         &self,
         state: &Arc<ThreadManagerState>,
@@ -699,6 +716,7 @@ impl LocalAgentControl {
     }
 }
 
+/// 按会话来源定位父线程，再继承其执行策略。
 async fn inherited_exec_policy_for_source(
     state: &ThreadManagerState,
     session_source: Option<&SessionSource>,
@@ -709,6 +727,7 @@ async fn inherited_exec_policy_for_source(
     inherited_exec_policy_for_parent(&parent_thread, child_config).await
 }
 
+/// 父子共用执行策略时返回父策略的共享引用，否则返回空。
 pub(in crate::agent) async fn inherited_exec_policy_for_parent(
     parent_thread: &crate::CodexThread,
     child_config: &Config,
@@ -721,6 +740,7 @@ pub(in crate::agent) async fn inherited_exec_policy_for_parent(
     Some(Arc::clone(&parent_thread.session.services.exec_policy))
 }
 
+/// 判断代理路径是否等于给定前缀或位于其子树下。
 fn agent_matches_prefix(agent_path: Option<&AgentPath>, prefix: &AgentPath) -> bool {
     if prefix.is_root() {
         return true;
@@ -735,6 +755,7 @@ fn agent_matches_prefix(agent_path: Option<&AgentPath>, prefix: &AgentPath) -> b
     })
 }
 
+/// 把用户输入渲染成简短文本预览，图片与音频等以占位符表示。
 pub(crate) fn render_input_preview(input: &[UserInput]) -> String {
     input
         .iter()
@@ -758,6 +779,7 @@ pub(crate) fn render_input_preview(input: &[UserInput]) -> String {
         .join("\n")
 }
 
+/// 取线程派生来源中的深度；非派生来源返回空。
 fn thread_spawn_depth(session_source: &SessionSource) -> Option<i32> {
     match session_source {
         SessionSource::SubAgent(SubAgentSource::ThreadSpawn { depth, .. }) => Some(*depth),

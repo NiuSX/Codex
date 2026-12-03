@@ -3,6 +3,8 @@
 //! Application code should treat [`codex_protocol::ThreadId`] as the only durable thread handle.
 //! Implementations are responsible for resolving that id to local rollout files, RPC requests, or
 //! any other backing store.
+//!
+//! 与存储无关的线程持久化接口。
 
 mod error;
 mod in_memory;

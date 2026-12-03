@@ -1,4 +1,6 @@
 //! Generates the canonical config schema fixture for development and releases.
+//!
+//! 生成规范配置 schema 的开发用命令。
 
 use anyhow::Result;
 use clap::Parser;

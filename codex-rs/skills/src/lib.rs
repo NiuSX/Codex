@@ -175,6 +175,7 @@ fn write_embedded_dir(dir: &Dir<'_>, dest: &AbsolutePathBuf) -> Result<(), Syste
     Ok(())
 }
 
+/// 系统技能的加载错误。
 #[derive(Debug, Error)]
 pub enum SystemSkillsError {
     #[error("io error while {action}: {source}")]

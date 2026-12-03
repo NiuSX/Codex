@@ -1,3 +1,5 @@
+//! git 信息读取工具（仓库根、分支等）。
+
 mod apply;
 mod baseline;
 mod branch;

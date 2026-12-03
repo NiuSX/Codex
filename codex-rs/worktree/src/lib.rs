@@ -37,6 +37,7 @@ pub struct ManagedWorktree {
     pub branch: Option<String>,
 }
 
+/// 创建 git worktree 的参数。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CreateWorktree {
     pub source_cwd: PathBuf,

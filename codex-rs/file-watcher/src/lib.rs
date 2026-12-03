@@ -1,5 +1,7 @@
 //! Watches subscribed files or directories and routes coarse-grained change
 //! notifications to the subscribers that own matching watched paths.
+//!
+//! 监听文件或目录并把变更路由给订阅者。
 
 use std::collections::BTreeSet;
 use std::collections::HashMap;

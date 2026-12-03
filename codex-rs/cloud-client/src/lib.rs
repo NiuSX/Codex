@@ -3,6 +3,8 @@
 //! Credentials and account selection belong to the caller. Requests are never retried:
 //! a timeout or disconnect can leave Resume admitted. Attach delivers live events only;
 //! dropping its stream detaches without interrupting the thread or answering approvals.
+//!
+//! Codex 云 ThreadService 的原生 gRPC 客户端。
 
 mod activation;
 mod activation_wire;

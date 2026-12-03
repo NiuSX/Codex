@@ -1,3 +1,5 @@
+//! AWS 认证：凭据发现、请求签名与传输。
+
 mod config;
 mod discovery;
 mod signing;

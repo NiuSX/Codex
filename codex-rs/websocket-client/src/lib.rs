@@ -1,5 +1,7 @@
 //! Proxy-aware WebSocket connection setup shared by Codex API clients, reusing the HTTP factory's
 //! ChatGPT cookie store for secure handshakes.
+//!
+//! 支持代理感知的 WebSocket 连接建立。
 
 mod dialer;
 

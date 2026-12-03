@@ -1,4 +1,6 @@
 //! Ephemeral OpenAI runtimes: composite registration and per-request assertions.
+//!
+//! 临时 OpenAI 运行时：注册与逐请求校验。
 
 mod actor;
 mod auth;

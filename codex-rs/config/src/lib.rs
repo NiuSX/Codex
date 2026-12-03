@@ -11,6 +11,7 @@ mod computer_use;
 mod config_layer_source;
 mod config_requirements;
 mod config_server;
+/// config.toml 对应的 TOML 类型。
 pub mod config_toml;
 mod constraint;
 mod diagnostics;
@@ -23,6 +24,7 @@ mod hook_config;
 mod host_name;
 mod in_app_browser_requirements;
 mod key_aliases;
+/// 配置的加载、合并与来源分层。
 pub mod loader;
 mod marketplace_edit;
 mod mcp_edit;
@@ -37,24 +39,29 @@ mod model_provider_requirements;
 mod overrides;
 mod path_context;
 mod permission_config;
+/// 权限档案的 TOML 类型。
 pub mod permissions_toml;
 mod plugin_edit;
+/// 配置档（profile）的 TOML 类型。
 pub mod profile_toml;
 mod project_root_markers;
 mod project_trust;
 mod requirements_exec_policy;
 mod requirements_layers;
+/// 配置项的 schema 与校验。
 pub mod schema;
 mod shell_environment_policy;
 mod skills_config;
 mod state;
 mod strict_config;
+/// 供跨 crate 集成测试使用的测试夹具。
 pub mod test_support;
 mod thread_config;
 mod tui_effects;
 mod tui_keymap;
 mod tui_mouse_scroll;
 mod tui_rendering;
+/// 已加载与生效配置的共享类型。
 pub mod types;
 
 pub const CONFIG_TOML_FILE: &str = "config.toml";

@@ -5,6 +5,7 @@ use std::fmt;
 use std::fmt::Debug;
 use tracing::trace;
 
+/// 凭据存储错误。
 pub enum CredentialStoreError {
     Other(KeyringError),
 }
@@ -74,6 +75,7 @@ pub trait KeyringStore: Debug + Send + Sync {
     fn delete(&self, service: &str, account: &str) -> Result<bool, CredentialStoreError>;
 }
 
+/// 默认的系统钥匙串实现。
 #[derive(Debug, Clone, Copy)]
 pub struct DefaultKeyringStore;
 
@@ -136,6 +138,7 @@ impl KeyringStore for DefaultKeyringStore {
     }
 }
 
+/// 钥匙串存储的测试辅助。
 pub mod tests {
     use super::CredentialStoreError;
     use super::KeyringStore;

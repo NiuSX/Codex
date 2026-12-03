@@ -57,6 +57,7 @@ pub struct FileMatch {
     pub indices: Option<Vec<u32>>, // Sorted & deduplicated when present
 }
 
+/// 匹配类型：文件或目录。
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum MatchType {
@@ -94,12 +95,14 @@ pub fn file_name_from_path(path: &str) -> String {
         .unwrap_or_else(|| path.to_string())
 }
 
+/// 搜索结果集合。
 #[derive(Debug)]
 pub struct FileSearchResults {
     pub matches: Vec<FileMatch>,
     pub total_match_count: usize,
 }
 
+/// 某次查询的结果快照。
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
 pub struct FileSearchSnapshot {
     pub query: String,
@@ -109,6 +112,7 @@ pub struct FileSearchSnapshot {
     pub walk_complete: bool,
 }
 
+/// 匹配下标的单位（字符簇等）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IndexUnit {
     /// One position per matched grapheme, as used by the app-server protocol.
@@ -117,6 +121,7 @@ pub enum IndexUnit {
     Scalar,
 }
 
+/// 搜索选项：结果上限、排除规则等。
 #[derive(Debug, Clone)]
 pub struct FileSearchOptions {
     pub limit: NonZero<usize>,
@@ -148,6 +153,7 @@ impl Default for FileSearchOptions {
     }
 }
 
+/// 会话结果变化的回调。
 pub trait SessionReporter: Send + Sync + 'static {
     /// Called when the debounced top-N changes.
     fn on_update(&self, snapshot: &FileSearchSnapshot);
@@ -156,6 +162,7 @@ pub trait SessionReporter: Send + Sync + 'static {
     fn on_complete(&self);
 }
 
+/// 一次持续的文件搜索会话。
 pub struct FileSearchSession {
     inner: Arc<SessionInner>,
 }
@@ -177,6 +184,7 @@ impl Drop for FileSearchSession {
     }
 }
 
+/// 在给定目录上创建搜索会话。
 pub fn create_session(
     search_directories: Vec<PathBuf>,
     options: FileSearchOptions,
@@ -232,12 +240,14 @@ pub fn create_session(
     Ok(FileSearchSession { inner })
 }
 
+/// 命令行场景的搜索结果回调。
 pub trait Reporter {
     fn report_match(&self, file_match: &FileMatch);
     fn warn_matches_truncated(&self, total_match_count: usize, shown_match_count: usize);
     fn warn_no_search_pattern(&self, search_directory: &Path);
 }
 
+/// 文件搜索命令入口。
 pub async fn run_main<T: Reporter>(
     Cli {
         pattern,

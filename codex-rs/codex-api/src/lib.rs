@@ -1,3 +1,5 @@
+//! Codex 模型 API 客户端：请求、SSE 流与限流。
+
 pub(crate) mod api_bridge;
 pub(crate) mod auth;
 pub(crate) mod common;

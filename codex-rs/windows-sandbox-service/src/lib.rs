@@ -20,6 +20,7 @@ mod service;
 #[cfg(any(windows, test))]
 mod uninstall_policy;
 
+/// 运行方式：系统服务或前台进程。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RunMode {
     Service,
@@ -27,6 +28,7 @@ pub enum RunMode {
     Foreground,
 }
 
+/// 启动 Windows 沙箱服务。
 pub fn run(mode: RunMode) -> Result<()> {
     #[cfg(windows)]
     {

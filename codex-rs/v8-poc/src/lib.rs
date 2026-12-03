@@ -1,4 +1,6 @@
 //! Bazel-wired proof-of-concept crate reserved for future V8 experiments.
+//!
+//! V8 集成的验证性实验 crate。
 
 /// Returns the Bazel label for this proof-of-concept crate.
 #[must_use]

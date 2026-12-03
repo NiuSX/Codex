@@ -23,6 +23,7 @@ pub(crate) mod search;
 mod seekable_reader;
 pub(crate) mod session_index;
 mod sqlite_metrics;
+/// 会话索引的 SQLite 持久化。
 pub mod state_db;
 mod writer_lock;
 

@@ -21,6 +21,7 @@
 //! unread notifications cannot prevent request responses from being delivered.
 
 mod cloud;
+/// Cloud 后端适配：请求转发与回复流。
 pub mod cloud_backend;
 pub use codex_cloud_client::EnvironmentSelection;
 pub use codex_cloud_client::ProjectEnvironment;
@@ -115,6 +116,7 @@ pub use codex_app_server_remote_client::RequestResult;
 pub use codex_app_server_remote_client::TypedRequestError;
 use codex_app_server_remote_client::decode_typed_response;
 
+/// 启动进程内 app-server 客户端所需的参数。
 #[derive(Clone)]
 pub struct InProcessClientStartArgs {
     /// This client collects fresh human decisions for managed command checkpoints.
@@ -258,11 +260,13 @@ pub struct InProcessAppServerClient {
     worker_handle: tokio::task::JoinHandle<()>,
 }
 
+/// 进程内请求句柄，用于发送命令。
 #[derive(Clone)]
 pub struct InProcessAppServerRequestHandle {
     command_tx: mpsc::Sender<ClientCommand>,
 }
 
+/// 请求句柄：云后端或进程内实现。
 #[derive(Clone)]
 pub enum AppServerRequestHandle {
     Cloud(CloudRequestHandle),
@@ -281,6 +285,7 @@ impl AppServerRequestHandle {
     }
 }
 
+/// app-server 客户端：云后端或进程内实现。
 pub enum AppServerClient {
     Cloud(CloudClient),
     InProcess(InProcessAppServerClient),

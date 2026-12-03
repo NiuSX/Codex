@@ -2,6 +2,7 @@
 
 //! Exercises spawn cleanup against real SQLite graph writes with controlled acknowledgements.
 //! Publication must survive caller cancellation and finish before cleanup closes the edge.
+//! 派生图边发布与失败清理的集成测试。
 
 use super::*;
 use codex_agent_graph_store::AgentGraphStore;
@@ -16,6 +17,7 @@ use pretty_assertions::assert_eq;
 use tracing::Instrument;
 use tracing_subscriber::layer::SubscriberExt;
 
+/// 可注入的图边写入失败方式。
 #[derive(Clone, Copy)]
 enum SpawnEdgeFailure {
     CancelledBeforeCommit,
@@ -23,11 +25,13 @@ enum SpawnEdgeFailure {
     ErrorAfterCommit,
 }
 
+/// 不发布图边的两种场景：临时线程，或没有父线程。
 enum SkippedPublication {
     Ephemeral,
     NoParent,
 }
 
+/// 可注入失败的图存储包装，用令牌协调测试时序。
 struct FaultingGraphStore {
     inner: LocalAgentGraphStore,
     failure: SpawnEdgeFailure,
@@ -38,14 +42,18 @@ struct FaultingGraphStore {
     close_attempted: CancellationToken,
 }
 
+/// 让写入停在提交之后、应答之前，等待测试放行。
 impl FaultingGraphStore {
+    /// 标记已到达注入点并阻塞，直到测试取消 release。
     async fn hold_write(&self) {
         self.held.cancel();
         self.release.cancelled().await;
     }
 }
 
+/// 按注入方式在提交前后挂起，或丢弃应答返回错误。
 impl AgentGraphStore for FaultingGraphStore {
+    /// 在提交前后按需阻塞，并可控制是否丢失应答。
     #[tracing::instrument(name = "test_agent_graph_store_upsert", skip_all)]
     fn upsert_thread_spawn_edge(
         &self,
@@ -77,6 +85,7 @@ impl AgentGraphStore for FaultingGraphStore {
         })
     }
 
+    /// 记录关闭尝试，然后转交真实存储。
     fn set_thread_spawn_edge_status(
         &self,
         child: ThreadId,
@@ -86,6 +95,7 @@ impl AgentGraphStore for FaultingGraphStore {
         self.inner.set_thread_spawn_edge_status(child, status)
     }
 
+    /// 透传真实存储的子边查询。
     fn list_thread_spawn_children(
         &self,
         parent: ThreadId,
@@ -94,6 +104,7 @@ impl AgentGraphStore for FaultingGraphStore {
         self.inner.list_thread_spawn_children(parent, status)
     }
 
+    /// 透传真实存储的后代查询。
     fn list_thread_spawn_descendants(
         &self,
         root: ThreadId,
@@ -103,6 +114,7 @@ impl AgentGraphStore for FaultingGraphStore {
     }
 }
 
+/// 搭建带故障图存储的控制器测试环境。
 async fn publication_harness(
     failure: SpawnEdgeFailure,
     generate_thread_id: impl Fn() -> ThreadId + Send + Sync + 'static,
@@ -142,6 +154,7 @@ async fn publication_harness(
     (harness, graph)
 }
 
+/// 按指定父线程与选项派生一个子代理。
 async fn spawn_publication_child(
     harness: &AgentControlHarness,
     parent: ThreadId,
@@ -165,6 +178,7 @@ async fn spawn_publication_child(
         .map(|(agent, _)| agent.thread_id)
 }
 
+/// 断言派生被拒绝后图边已关闭，且子线程未被加载。
 async fn assert_publication_closed(
     harness: &AgentControlHarness,
     graph: &FaultingGraphStore,
@@ -204,6 +218,7 @@ async fn assert_publication_closed(
     );
 }
 
+/// 调用方取消时，已提交的图边仍须等写入完成后再关闭。
 #[test_case::test_case(SpawnEdgeFailure::CancelledBeforeCommit, 0; "before_commit")]
 #[test_case::test_case(SpawnEdgeFailure::CancelledBeforeAck, 1; "before_acknowledgement")]
 #[tokio::test]
@@ -248,6 +263,7 @@ async fn cancelled_spawn_edge_publication_cleanup(
     assert_publication_closed(&harness, &graph, parent).await;
 }
 
+/// 提交成功但应答丢失时派生失败，且链路 span 关系正确。
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn failed_spawn_edge_publication_cleanup() {
     let (harness, graph) =
@@ -310,6 +326,7 @@ async fn failed_spawn_edge_publication_cleanup() {
     assert!(fork.end_time <= upsert.start_time);
 }
 
+/// 未发布图边的场景，清理时不应写入关闭状态。
 #[test_case::test_case(SkippedPublication::Ephemeral; "ephemeral")]
 #[test_case::test_case(SkippedPublication::NoParent; "no_parent")]
 #[tokio::test]
@@ -368,6 +385,7 @@ async fn failed_spawn_without_publication_does_not_close_graph(skipped: SkippedP
     );
 }
 
+/// 线程 ID 重复时应拒绝派生，且不改动已有线程与图边。
 #[tokio::test]
 async fn repeated_child_id_preserves_existing_thread_and_graph() {
     let repeated_id = ThreadId::new();

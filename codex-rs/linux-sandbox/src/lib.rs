@@ -45,11 +45,13 @@ pub use bwrap::expand_unreadable_globs;
 #[cfg(target_os = "linux")]
 pub const BUNDLED_BWRAP_DIGEST_VERIFICATION_FAILURE_EXIT_CODE: i32 = 8;
 
+/// Linux 沙箱入口（Linux 构建）。
 #[cfg(target_os = "linux")]
 pub fn run_main() -> ! {
     linux_run_main::run_main();
 }
 
+/// 非 Linux 平台的占位入口，直接 panic。
 #[cfg(not(target_os = "linux"))]
 pub fn run_main() -> ! {
     panic!("codex-linux-sandbox is only supported on Linux");

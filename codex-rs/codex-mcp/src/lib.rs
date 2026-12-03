@@ -1,3 +1,5 @@
+//! MCP 服务器的接入、连接管理与工具暴露。
+
 pub use auth::McpRequestAuth;
 pub use auth::McpRequestAuthProvider;
 pub use binding::McpBinding;

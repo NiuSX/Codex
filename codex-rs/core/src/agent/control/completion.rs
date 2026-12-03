@@ -2,6 +2,11 @@
 //!
 //! Sessions capture terminal state; the controller owns routing and queue-only delivery.
 //! Unconsumed results remain available to the source writer through graceful suspension.
+//!
+//! 将子代理的终止结果与完成活动投递到代理树中。
+//!
+//! 会话负责捕获终止状态；控制器负责路由以及仅入队的投递。
+//! 未被消费的结果通过优雅挂起，仍可被源写入方获取。
 
 use super::LocalAgentControl;
 use crate::TurnStartOptions;
@@ -25,11 +30,13 @@ use tracing::debug;
 
 impl LocalAgentControl {
     /// Routes a captured terminal outcome without retaining the child's live turn context.
+    /// 路由已捕获的终止结果，同时不保留子代理的实时轮次上下文。
     pub(crate) async fn notify_parent_of_terminal_turn(
         &self,
         outcome: AgentTurnOutcome,
         trace: &ThreadTraceContext,
     ) {
+        // 仅处理由父线程 spawn 出来、且带有 agent_path 的子代理来源。
         let SessionSource::SubAgent(SubAgentSource::ThreadSpawn {
             parent_thread_id,
             agent_path: Some(child_agent_path),
@@ -40,6 +47,7 @@ impl LocalAgentControl {
         };
         let parent_thread_id = *parent_thread_id;
         let status = outcome.status;
+        // 从子代理路径中拆出父代理路径（去掉最后一段）。
         let Some(parent_agent_path) = child_agent_path
             .as_str()
             .rsplit_once('/')
@@ -48,9 +56,11 @@ impl LocalAgentControl {
             return;
         };
 
+        // 若子代理为正常完成，则向发起方线程发送"已完成"活动事件。
         if matches!(status, AgentStatus::Completed(_))
             && let Some(parent_turn_id) = outcome.parent_turn_id
         {
+            // 确定发起方线程：若发起路径与父路径不同，则解析该发起方引用；否则默认为父线程。
             let initiating_thread_id = match outcome.initiating_agent_path.as_ref() {
                 Some(initiating_agent_path) if initiating_agent_path != &parent_agent_path => {
                     self.runtime.resolve_agent_reference(
@@ -90,6 +100,8 @@ impl LocalAgentControl {
             }
         }
 
+        // 根据状态与错误信息构造要发送给父代理的消息。
+        // 特殊地，若因"拒绝次数过多"而报错，则使用 guardian 中断消息格式。
         let message = match (&status, outcome.error_info) {
             (AgentStatus::Errored(error), Some(CodexErrorInfo::TooManyDenials)) => {
                 Some(format_guardian_interruption_message(
@@ -107,7 +119,9 @@ impl LocalAgentControl {
         let Some(message) = message else {
             return;
         };
+        // 仅在 trace 启用时克隆消息，用于记录追踪数据。
         let trace_message = trace.is_enabled().then(|| message.clone());
+        // 构造子代理到父代理的代理间通信消息（不触发新轮次）。
         let mut communication = InterAgentCommunication::new(
             child_agent_path.clone(),
             parent_agent_path,
@@ -116,6 +130,7 @@ impl LocalAgentControl {
             /*trigger_turn*/ false,
         );
         communication.id = Some(ResponseItemId::with_suffix("amsg", uuid::Uuid::now_v7()));
+        // 以"结果"类别、仅入队的方式投递到父线程。
         let delivery = self
             .send_inter_agent_communication(
                 parent_thread_id,
@@ -124,6 +139,7 @@ impl LocalAgentControl {
                 TurnStartOptions::default(),
             )
             .await;
+        // 上报结果投递的指标（成功为 queued，失败为 failed）。
         if let Some(metrics) = codex_otel::global() {
             let _ = metrics.counter(
                 "codex.multi_agent.result_delivery",
@@ -138,6 +154,7 @@ impl LocalAgentControl {
             debug!("failed to notify parent thread {parent_thread_id}: {err}");
             return;
         }
+        // 投递成功后，若 trace 启用，则记录结果交互追踪数据。
         if let Some(message) = trace_message {
             trace.record_agent_result_interaction(
                 outcome.turn_id.as_str(),

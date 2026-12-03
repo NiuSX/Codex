@@ -1,3 +1,5 @@
+//! 文件搜索命令入口。
+
 use std::io::IsTerminal;
 use std::path::Path;
 

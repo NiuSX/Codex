@@ -63,6 +63,7 @@ pub async fn run_main(listen_url: &str) -> Result<()> {
     skip_all,
     fields(otel.name = "code_mode_host.run_main")
 )]
+/// 带预加载工具的 code-mode 宿主启动入口。
 pub async fn run_main_with_tool_preloads(
     listen_url: &str,
     tool_preloads: &'static [ToolPreload],

@@ -1,3 +1,5 @@
+//! 后端 API 客户端。
+
 mod analytics_session;
 mod client;
 pub(crate) mod types;

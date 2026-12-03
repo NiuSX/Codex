@@ -100,21 +100,28 @@ mod attestation;
 mod code_mode_host;
 mod codex_delegate;
 mod command_canonicalization;
+/// 配置加载与运行时配置类型。
 pub mod config;
+/// 连接器信息的再导出。
 pub mod connectors;
+/// 注入模型输入的上下文片段。
 pub mod context;
 mod context_manager;
 mod current_time;
+/// 显式转发网络访问程序声明，授权判断交给服务端。
 pub mod cyber_access_program;
 pub use cyber_access_program::RequiredCyberAccessPrograms;
 mod elicitation;
 mod environment_selection;
+/// 命令执行的请求与结果处理。
 pub mod exec;
+/// 执行环境相关的常量与变量名。
 pub mod exec_env;
 mod exec_policy;
 #[cfg(test)]
 mod git_info_tests;
 mod guardian;
+/// Guardian 同步审查的宿主适配与评估结果。
 pub mod guardian_review;
 mod hook_environment_executor;
 mod hook_mcp_executor;
@@ -151,6 +158,7 @@ pub(crate) mod mentions {
     pub(crate) use crate::plugins::collect_tool_mentions_from_messages;
 }
 mod sandbox_tags;
+/// 沙箱策略、平台实现与执行请求。
 pub mod sandboxing;
 mod session_prefix;
 mod skills;
@@ -158,8 +166,10 @@ pub(crate) use skills::maybe_emit_implicit_skill_invocation;
 #[cfg(test)]
 pub(crate) use skills::skills_load_input_from_config;
 mod stream_events_utils;
+/// 供跨 crate 集成测试使用的测试夹具。
 pub mod test_support;
 mod unified_exec;
+/// Windows 沙箱的配置、运行时策略与诊断。
 pub mod windows_sandbox;
 #[cfg(windows)]
 mod windows_system_config;
@@ -222,10 +232,13 @@ pub use tools::MULTI_AGENT_V2_NAMESPACE_DESCRIPTION;
 pub use tools::handlers::WaitForEnvironmentToolConfig;
 pub use web_search::web_search_action_detail;
 pub use windows_sandbox_read_grants::grant_read_root_non_elevated;
+/// 旧名：ThreadManager 的别名。
 #[deprecated(note = "use ThreadManager")]
 pub type ConversationManager = ThreadManager;
+/// 旧名：新线程类型 NewThread 的别名。
 #[deprecated(note = "use NewThread")]
 pub type NewConversation = NewThread;
+/// 旧名：会话线程类型 CodexThread 的别名。
 #[deprecated(note = "use CodexThread")]
 pub type CodexConversation = CodexThread;
 pub(crate) mod agents_md;
@@ -237,8 +250,10 @@ mod rollout;
 mod rollout_budget;
 pub(crate) mod safety;
 mod session_rollout_init_error;
+/// shell 类型与命令构造。
 pub mod shell;
 pub(crate) mod shell_snapshot;
+/// 子进程派生的 stdio 策略。
 pub mod spawn;
 pub(crate) mod state_db_bridge;
 pub use state_db_bridge::StateDbHandle;
@@ -277,9 +292,11 @@ pub use rollout::rollout_date_parts;
 mod feedback_config;
 mod function_tool;
 mod state;
+/// Statsig 特性开关的进程内适配。
 pub mod statsig;
 mod tasks;
 mod user_shell_command;
+/// 通用工具（重试退避等）。
 pub mod util;
 
 pub use attestation::AttestationContext;
@@ -304,8 +321,10 @@ pub use exec_policy::ExecPolicyError;
 pub use exec_policy::check_execpolicy_for_warnings;
 pub use exec_policy::format_exec_policy_error_with_source;
 pub use exec_policy::load_exec_policy;
+/// 上下文压缩（compaction）。
 pub mod compact;
 mod memory_usage;
+/// OpenTelemetry 初始化。
 pub mod otel_init;
 
 // Captured environment bindings can be passed back to ThreadManager by internal reviewers.

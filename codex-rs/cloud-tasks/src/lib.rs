@@ -1,3 +1,5 @@
+//! 云端任务（cloud tasks）的命令行应用与界面。
+
 mod app;
 #[cfg(test)]
 mod backend_auth_tests;

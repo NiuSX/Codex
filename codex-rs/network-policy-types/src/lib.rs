@@ -44,12 +44,14 @@ pub enum NetworkDomainPermission {
     Deny,
 }
 
+/// 单个域名的权限条目。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkDomainPermissionEntry {
     pub pattern: String,
     pub permission: NetworkDomainPermission,
 }
 
+/// 域名权限列表。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkDomainPermissions {
     pub entries: Vec<NetworkDomainPermissionEntry>,
@@ -117,6 +119,7 @@ impl NetworkDomainPermissions {
     }
 }
 
+/// Unix socket 的放行或拒绝。
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum NetworkUnixSocketPermission {
@@ -133,6 +136,7 @@ pub struct NetworkUnixSocketPermissions {
     pub entries: BTreeMap<String, NetworkUnixSocketPermission>,
 }
 
+/// 网络策略的判定结果。
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum NetworkPolicyDecision {
@@ -149,6 +153,7 @@ impl NetworkPolicyDecision {
     }
 }
 
+/// 判定来源（基线策略、模式守卫等）。
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum NetworkDecisionSource {

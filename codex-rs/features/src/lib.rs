@@ -634,6 +634,7 @@ impl Feature {
     }
 }
 
+/// 旧特性名到规范特性的映射。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LegacyFeatureUsage {
     pub alias: String,
@@ -652,11 +653,13 @@ pub struct Features {
     pub async_messages_in_code_mode: bool,
 }
 
+/// 特性开关的覆盖值。
 #[derive(Debug, Clone, Default)]
 pub struct FeatureOverrides {
     pub web_search_request: Option<bool>,
 }
 
+/// 解析特性时可参考的多个配置来源。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FeatureConfigSource<'a> {
     pub features: Option<&'a FeaturesToml>,
@@ -997,6 +1000,7 @@ pub fn feature_for_key(key: &str) -> Option<Feature> {
     legacy::feature_for_key(key)
 }
 
+/// 把配置键解析成对应的规范特性。
 pub fn canonical_feature_for_key(key: &str) -> Option<Feature> {
     FEATURES
         .iter()
@@ -1176,6 +1180,7 @@ impl From<BTreeMap<String, bool>> for FeaturesToml {
 
 // To be used for features that need more configuration than just enabled/disabled and
 // require a custom config struct under `[features]`.
+/// TOML 中特性的取值：布尔开关或结构化配置。
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
 #[serde(untagged)]
 pub enum FeatureToml<T> {
@@ -1194,6 +1199,7 @@ impl<T: FeatureConfig> FeatureToml<T> {
 
 // A trait to be implemented by custom feature config structs when defining a feature that needs more configuration than
 // just enabled/disabled.
+/// 提供特性开关取值的 trait。
 pub trait FeatureConfig {
     fn enabled(&self) -> Option<bool>;
 }
@@ -2641,6 +2647,7 @@ pub const FEATURES: &[FeatureSpec] = &[
     },
 ];
 
+/// 生成“启用了实验特性”的告警事件。
 pub fn unstable_features_warning_event(
     effective_features: Option<&Table>,
     suppress_unstable_features_warning: bool,

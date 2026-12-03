@@ -4,6 +4,8 @@
 //! the vendored protocol exports. Normal builds retain the annotations so the
 //! protocol definitions stay readable, but use these derives to avoid
 //! generating implementations that cannot be reached at runtime.
+//!
+//! 生产构建下空实现的 schema 派生宏。
 
 use proc_macro::TokenStream;
 

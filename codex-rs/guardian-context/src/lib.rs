@@ -11,6 +11,8 @@
 //! Registered contributors declare their scope once and are collected only for
 //! matching context consumers. History and collection settings are borrowed for
 //! each request so the default registry can be reused without retaining state.
+//!
+//! Guardian 同步审查与异步评分共用的上下文片段。
 
 use std::sync::Arc;
 use std::sync::LazyLock;

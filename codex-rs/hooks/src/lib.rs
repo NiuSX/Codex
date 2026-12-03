@@ -1,3 +1,5 @@
+//! 钩子系统的配置类型与执行器。
+
 mod config_rules;
 mod context;
 mod declarations;

@@ -48,6 +48,7 @@ pub use oauth_session::OAuthSessionConfig;
 
 pub const RESIDENCY_HEADER_NAME: &str = "x-openai-internal-codex-residency";
 
+/// 数据驻留要求。
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ResidencyRequirement {
@@ -267,6 +268,7 @@ pub struct CredentialExportConfig {
     pub timeout_ms: NonZeroU64,
 }
 
+/// AWS 凭据导出配置的别名。
 pub type AwsCredentialExportConfig = CredentialExportConfig;
 
 impl CredentialExportConfig {
@@ -909,6 +911,7 @@ pub fn merge_gcp_provider_overrides(
     Ok(())
 }
 
+/// 按默认端口创建本地 OSS（Ollama / LM Studio）提供商。
 pub fn create_oss_provider(default_provider_port: u16, wire_api: WireApi) -> ModelProviderInfo {
     // These CODEX_OSS_ environment variables are experimental: we may
     // switch to reading values from config.toml instead.
@@ -928,6 +931,7 @@ pub fn create_oss_provider(default_provider_port: u16, wire_api: WireApi) -> Mod
     create_oss_provider_with_base_url(&codex_oss_base_url, wire_api)
 }
 
+/// 按给定 base URL 创建本地 OSS 提供商。
 pub fn create_oss_provider_with_base_url(base_url: &str, wire_api: WireApi) -> ModelProviderInfo {
     ModelProviderInfo {
         name: "gpt-oss".into(),

@@ -1,5 +1,7 @@
 mod description;
+/// 由 proto 生成的 gRPC 消息与客户端类型。
 pub mod grpc;
+/// host/client/runtime 共享的资源限制定义。
 pub mod host;
 mod json_schema_types;
 mod process_metrics;

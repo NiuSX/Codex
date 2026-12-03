@@ -1,5 +1,7 @@
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
+//! 网络代理 helper 的可执行文件入口。
+
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;

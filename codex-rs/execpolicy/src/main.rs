@@ -1,3 +1,5 @@
+//! 执行策略检查命令的入口。
+
 use anyhow::Result;
 use clap::Parser;
 use codex_execpolicy::ExecPolicyCheckCommand;

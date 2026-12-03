@@ -1,4 +1,6 @@
 //! Cross-platform async Unix domain socket helpers.
+//!
+//! 跨平台异步 Unix domain socket 辅助。
 
 #[cfg(unix)]
 mod daemon_directory;

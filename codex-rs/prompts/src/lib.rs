@@ -1,3 +1,5 @@
+//! 内置提示词与提示词模板。
+
 mod compact;
 mod guardian_instructions;
 mod model_instructions;

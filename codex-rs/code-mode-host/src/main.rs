@@ -1,3 +1,5 @@
+//! code-mode 宿主的可执行文件入口。
+
 use std::time::Duration;
 
 use clap::Parser;

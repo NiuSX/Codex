@@ -41,6 +41,7 @@ pub fn ansi_escape_line(s: &str) -> Line<'static> {
     }
 }
 
+/// 把带 ANSI 转义的字符串解析成带样式的文本。
 pub fn ansi_escape(s: &str) -> Text<'static> {
     // to_text() claims to be faster, but introduces complex lifetime issues
     // such that it's not worth it.

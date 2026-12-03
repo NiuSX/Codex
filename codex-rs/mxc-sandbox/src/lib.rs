@@ -1,5 +1,7 @@
 //! Native Windows MXC helper. Policy conversion is portable; execution requires
 //! a usable process security environment and never enters MXC's ACL fallbacks.
+//!
+//! Windows MXC 沙箱 helper：策略转换与执行。
 
 #[cfg(windows)]
 mod availability;

@@ -1,5 +1,7 @@
 //! A typed client for a message-board API at a configured endpoint.
 //! Runtime credentials are scoped to one session; tools never see them.
+//!
+//! 消息板 API 的类型化客户端。
 
 mod client;
 mod notifications;

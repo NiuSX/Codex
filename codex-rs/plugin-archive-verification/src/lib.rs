@@ -1,3 +1,5 @@
+//! 插件归档包的完整性校验。
+
 mod archive_signing_keys;
 mod archive_verification;
 

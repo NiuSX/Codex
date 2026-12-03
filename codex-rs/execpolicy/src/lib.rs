@@ -1,3 +1,5 @@
+//! 执行策略：基于前缀的 Starlark 规则判定。
+
 pub(crate) mod amend;
 pub(crate) mod error;
 pub(crate) mod execpolicycheck;

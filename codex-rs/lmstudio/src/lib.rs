@@ -1,3 +1,5 @@
+//! LM Studio 本地模型服务的接入。
+
 mod client;
 
 pub use client::LMStudioClient;

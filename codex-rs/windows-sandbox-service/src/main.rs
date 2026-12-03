@@ -1,3 +1,5 @@
+//! Windows 沙箱服务的可执行文件入口。
+
 use anyhow::Result;
 use codex_windows_sandbox_service::RunMode;
 

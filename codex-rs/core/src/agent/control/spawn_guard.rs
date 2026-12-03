@@ -1,5 +1,6 @@
 //! Owns a provisional child until the spawn result can be returned without yielding.
 //! Graph publication stays owned through cancellation and settles before cleanup closes its edge.
+//! 派生期间对临时子代理的所有权管理，以及取消时的图边收尾。
 
 use super::AgentTreeMembership;
 use crate::thread_manager::ThreadManagerState;
@@ -14,11 +15,13 @@ use std::sync::Arc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
+/// 派生发起方：本地控制流或宿主。
 pub(in crate::agent) enum SpawnOwner {
     Local,
     Host,
 }
 
+/// 尚未返回结果的临时子代理，持有树成员与图边写入句柄。
 pub(in crate::agent) struct PendingSpawn {
     state: Arc<ThreadManagerState>,
     pending: Option<(ThreadId, AgentTreeMembership)>,
@@ -27,7 +30,9 @@ pub(in crate::agent) struct PendingSpawn {
     owner: SpawnOwner,
 }
 
+/// 临时子代理的创建、图边等待与成员交还。
 impl PendingSpawn {
+    /// 包装子线程与其树成员，形成待定的派生。
     pub(in crate::agent) fn new(
         state: Arc<ThreadManagerState>,
         child: ThreadId,
@@ -43,10 +48,12 @@ impl PendingSpawn {
         }
     }
 
+    /// 登记图边写入任务，供后续等待或取消。
     pub(super) fn set_edge_write(&mut self, edge_write: JoinHandle<CodexResult<bool>>) {
         self.edge_write = Some(edge_write);
     }
 
+    /// 等待图边写入结果，并据此决定清理时是否要关闭该边。
     pub(super) async fn wait_for_edge(&mut self) -> CodexResult<()> {
         let Some(edge_write) = self.edge_write.as_mut() else {
             return Ok(());
@@ -60,6 +67,7 @@ impl PendingSpawn {
         Ok(())
     }
 
+    /// 派生成功时交出树成员，跳过 Drop 中的清理。
     pub(in crate::agent) fn disarm(mut self) -> AgentTreeMembership {
         let Some((_child, membership)) = self.pending.take() else {
             unreachable!("pending spawn must own agent-tree membership");
@@ -68,6 +76,7 @@ impl PendingSpawn {
     }
 }
 
+/// 派生未完成即销毁时，异步清理子线程、持久化记录与图边。
 impl Drop for PendingSpawn {
     fn drop(&mut self) {
         let Some((child, membership)) = self.pending.take() else {

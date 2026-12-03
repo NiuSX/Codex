@@ -5,6 +5,7 @@
 #[cfg(any(target_os = "windows", test))]
 mod ssh_config_dependencies;
 
+/// 环境变量超出命令行长度限制时的传输方式。
 #[doc(hidden)]
 pub mod environment_transport;
 #[cfg(any(windows, test))]

@@ -8,11 +8,13 @@ use tokio_util::sync::CancellationToken;
 /// Stack budget for threads that poll Codex async work.
 pub const THREAD_STACK_SIZE_BYTES: usize = 16 * 1024 * 1024;
 
+/// 操作被取消的错误。
 #[derive(Debug, PartialEq, Eq)]
 pub enum CancelErr {
     Cancelled,
 }
 
+/// 把 Future 转成可取消变体，取消时返回 CancelErr。
 pub trait OrCancelExt: Sized {
     type Output;
 

@@ -139,6 +139,7 @@ impl<'a> FeedbackRequestSnapshot<'a> {
     }
 }
 
+/// 把反馈请求的标签写入 tracing。
 pub fn emit_feedback_request_tags(tags: &FeedbackRequestTags<'_>) {
     let snapshot = FeedbackRequestSnapshot::from_tags(tags);
     tracing::info!(
@@ -160,6 +161,7 @@ pub fn emit_feedback_request_tags(tags: &FeedbackRequestTags<'_>) {
     );
 }
 
+/// 带上认证环境信息写入反馈标签。
 pub fn emit_feedback_request_tags_with_auth_env(
     tags: &FeedbackRequestTags<'_>,
     auth_env: &AuthEnvTelemetry,
@@ -197,6 +199,7 @@ pub fn emit_feedback_request_tags_with_auth_env(
     );
 }
 
+/// 反馈收集器：聚合日志与附件。
 #[derive(Clone)]
 pub struct CodexFeedback {
     inner: Arc<FeedbackInner>,
@@ -318,6 +321,7 @@ impl FeedbackInner {
     }
 }
 
+/// 为 tracing 提供写入器的工厂。
 #[derive(Clone)]
 pub struct FeedbackMakeWriter {
     inner: Arc<FeedbackInner>,
@@ -333,6 +337,7 @@ impl<'a> MakeWriter<'a> for FeedbackMakeWriter {
     }
 }
 
+/// 把日志写入反馈缓冲区的 writer。
 pub struct FeedbackWriter {
     inner: Arc<FeedbackInner>,
 }
@@ -384,6 +389,7 @@ impl RingBuffer {
     }
 }
 
+/// 反馈快照：字节内容与标签。
 pub struct FeedbackSnapshot {
     bytes: Vec<u8>,
     tags: BTreeMap<String, String>,
@@ -391,6 +397,7 @@ pub struct FeedbackSnapshot {
     pub thread_id: String,
 }
 
+/// 待上传的附件路径。
 pub struct FeedbackAttachmentPath {
     pub path: PathBuf,
     /// Optional filename to use for the uploaded attachment instead of `path`'s basename.

@@ -319,6 +319,7 @@ enum TestLoginMode {
     AmazonBedrock { api_key: String, region: String },
 }
 
+/// 测试客户端主流程。
 pub async fn run() -> Result<()> {
     let Cli {
         codex_bin,
@@ -750,6 +751,7 @@ async fn send_message(
     .await
 }
 
+/// 用 V2 协议向线程发送一条消息。
 pub async fn send_message_v2(
     codex_bin: &Path,
     config_overrides: &[String],

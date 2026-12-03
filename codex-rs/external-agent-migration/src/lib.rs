@@ -15,6 +15,7 @@ mod reporting;
 mod rewrite;
 mod scope;
 mod service;
+/// 外部代理会话历史的解析与导出。
 pub mod sessions;
 mod source;
 mod source_cla;

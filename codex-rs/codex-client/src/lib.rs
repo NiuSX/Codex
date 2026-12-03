@@ -1,3 +1,5 @@
+//! 模型请求的通用客户端层：提供商、重试与 SSE。
+
 mod provider;
 mod retry;
 mod sse;

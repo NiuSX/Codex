@@ -130,6 +130,7 @@ mod fs_watch;
 mod fuzzy_file_search;
 mod gateway_oauth_notifications;
 mod image_url;
+/// 在进程内嵌入 app-server 的宿主入口。
 pub mod in_process;
 mod log_write_warning;
 #[cfg(unix)]
@@ -450,6 +451,7 @@ fn log_format_from_env() -> LogFormat {
     LogFormat::from_env_value(value.as_deref())
 }
 
+/// app-server 主入口：解析参数并启动传输层。
 pub async fn run_main(
     arg0_paths: Arg0DispatchPaths,
     cli_config_overrides: CliConfigOverrides,
@@ -480,12 +482,14 @@ pub enum AppServerExit {
     Forced,
 }
 
+/// 启动时是否执行插件初始化任务。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PluginStartupTasks {
     Start,
     Skip,
 }
 
+/// app-server 启动时的可选运行时配置。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppServerRuntimeOptions {
     /// Optional host-owned frozen cloud skill catalog and resources, loaded once at startup.
@@ -512,6 +516,7 @@ impl Default for AppServerRuntimeOptions {
     }
 }
 
+/// 带传输层选项的启动入口。
 #[allow(clippy::too_many_arguments)]
 pub async fn run_main_with_transport_options(
     arg0_paths: Arg0DispatchPaths,

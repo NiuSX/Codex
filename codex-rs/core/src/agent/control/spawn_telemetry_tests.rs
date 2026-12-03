@@ -1,3 +1,5 @@
+//! 派生耗时指标记录的测试。
+
 use super::*;
 use codex_otel::MULTI_AGENT_SPAWN_PHASE_DURATION_METRIC;
 use codex_otel::MetricsClient;
@@ -10,6 +12,7 @@ use opentelemetry_sdk::metrics::data::MetricData;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
 
+/// 校验各阶段指标的名称、标签与数值。
 #[test]
 fn records_bounded_spawn_phase_metrics() {
     let metrics = MetricsClient::new(

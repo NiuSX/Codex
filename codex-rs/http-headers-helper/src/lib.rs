@@ -1,5 +1,7 @@
 //! Runs one local HTTP headers helper with bounded output, time and process-tree lifetime.
 //! Callers choose the command environment, working directory and refresh policy.
+//!
+//! 在受限时间与进程生命周期内运行本地 HTTP 头 helper。
 
 use anyhow::Result;
 use anyhow::anyhow;

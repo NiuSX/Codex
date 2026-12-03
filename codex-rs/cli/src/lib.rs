@@ -1,8 +1,10 @@
+/// CLI 的云配置命令。
 pub mod cloud_config;
 pub(crate) mod debug_sandbox;
 mod exit_status;
 mod git_credential;
 pub(crate) mod login;
+/// 多个辅助进程复用同一沙箱时的 stdio 监督器。
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod shared_sandbox_launcher;
 
@@ -28,6 +30,7 @@ pub use login::run_login_with_device_code;
 pub use login::run_login_with_device_code_fallback_to_browser;
 pub use login::run_logout;
 
+/// 沙箱状态参数，用于直接套用已有状态。
 #[derive(Debug, Default, Args)]
 pub struct SandboxStateArgs {
     /// Opaque JSON value from `codex/sandbox-state` to apply directly.
@@ -53,6 +56,7 @@ pub struct SandboxStateArgs {
 
 // These command structs share common sandbox options, but remain separate
 // because each host backend has a slightly different option surface.
+/// macOS Seatbelt 沙箱命令。
 #[derive(Debug, Parser)]
 pub struct SeatbeltCommand {
     #[command(flatten)]
@@ -109,6 +113,7 @@ fn parse_absolute_path(raw: &str) -> Result<AbsolutePathBuf, String> {
         .map_err(|err| format!("invalid path {raw}: {err}"))
 }
 
+/// Linux 沙箱命令。
 #[derive(Debug, Parser)]
 pub struct LinuxSandboxCommand {
     /// Route outbound TCP through the managed SOCKS proxy.
@@ -156,6 +161,7 @@ pub struct LinuxSandboxCommand {
     pub command: Vec<String>,
 }
 
+/// Windows 沙箱命令。
 #[derive(Debug, Parser)]
 pub struct WindowsCommand {
     #[command(flatten)]

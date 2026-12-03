@@ -1,3 +1,5 @@
+//! 代理角色（role）的定义、发现与加载。
+
 mod agent_role_config;
 mod discovery;
 mod loader;

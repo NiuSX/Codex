@@ -58,6 +58,7 @@ impl WorkloadIdentityConfig {
     }
 }
 
+/// 工作负载身份错误。
 #[derive(Clone, Debug, Error)]
 pub enum WorkloadIdentityError {
     #[error(transparent)]

@@ -1,4 +1,6 @@
 //! Detached HTTP entry point; endpoint configuration and process lifetime belong to the deployer.
+//!
+//! 消息板 MCP 的独立 HTTP 入口。
 
 mod persisted;
 

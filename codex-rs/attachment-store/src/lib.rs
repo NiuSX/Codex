@@ -1,4 +1,6 @@
 //! Storage-neutral attachment persistence and availability checks.
+//!
+//! 与存储无关的附件持久化与可用性检查。
 
 use std::collections::HashMap;
 use std::error::Error;

@@ -1,3 +1,5 @@
+//! 工具调用直接耗时的记录。
+
 mod recorder;
 
 pub use recorder::CompletedWork;

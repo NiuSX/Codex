@@ -17,6 +17,7 @@ mod request_preparation;
 mod request_setup;
 mod runtime_auth;
 mod shared_state;
+/// 供集成测试使用的凭据与缓存夹具。
 pub mod test_support;
 mod workspace_routing;
 pub use workspace_routing::ACCOUNT_ROUTING_HEADER;

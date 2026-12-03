@@ -2,6 +2,7 @@
 //! Only turn-input admission calls this, before queueing; ordinary tool results and
 //! quoted delegation text cannot establish sender provenance. Unloaded senders are read
 //! through the host's authenticated thread store, without resuming their runtime.
+//! 抓取宿主投递消息的发送方证据，供评审环节判断授权来源。
 
 use crate::context::GuardianSenderMessages;
 use crate::context_manager::ContextManager;
@@ -17,7 +18,9 @@ use std::time::Duration;
 
 use super::LocalAgentRuntime;
 
+/// 从宿主投递的任务消息中提取发送方的用户与助手证据。
 impl LocalAgentRuntime {
+    /// 识别委派投递结果，解析来源线程并抓取其上下文证据。
     pub(crate) async fn capture_sender_user_messages(
         &self,
         item: &ResponseItem,

@@ -6,6 +6,7 @@ pub use codex_utils_plugins::mention_syntax;
 
 mod bundled_hooks;
 mod load_outcome;
+/// 插件清单类型。
 pub mod manifest;
 use codex_core_plugin_common::plugin_id;
 mod provider;
@@ -28,9 +29,11 @@ pub use provider::ResolvedPluginLocation;
 use serde_json::Map;
 use serde_json::Value;
 
+/// 应用连接器 ID。
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AppConnectorId(pub String);
 
+/// 插件声明中引用的应用连接器。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppDeclaration {
     pub name: String,
@@ -38,6 +41,7 @@ pub struct AppDeclaration {
     pub category: Option<String>,
 }
 
+/// 从声明中提取连接器 ID 列表。
 pub fn app_connector_ids_from_declarations<'a>(
     app_declarations: impl IntoIterator<Item = &'a AppDeclaration>,
 ) -> Vec<AppConnectorId> {
@@ -51,6 +55,7 @@ pub fn app_connector_ids_from_declarations<'a>(
     connector_ids
 }
 
+/// 插件能力摘要，用于展示。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PluginCapabilitySummary {
     pub config_name: String,
@@ -62,6 +67,7 @@ pub struct PluginCapabilitySummary {
     pub app_connector_ids: Vec<AppConnectorId>,
 }
 
+/// 插件钩子的来源信息。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginHookSource {
     pub plugin_id: PluginId,
@@ -87,6 +93,7 @@ pub struct ExecutorPluginHookSource {
     pub hooks: HookEventsToml,
 }
 
+/// 插件遥测元数据。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginTelemetryMetadata {
     /// Local plugin identifier used by Codex configuration and the plugin cache,

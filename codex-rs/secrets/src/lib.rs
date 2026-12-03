@@ -23,6 +23,7 @@ pub use sanitizer::redact_secrets;
 
 const KEYRING_SERVICE: &str = "codex";
 
+/// 密钥名，校验后的字符串包装。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SecretName(String);
 
@@ -50,6 +51,7 @@ impl fmt::Display for SecretName {
     }
 }
 
+/// 密钥作用域：全局或某个环境。
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SecretScope {
     Global,
@@ -75,12 +77,14 @@ impl SecretScope {
     }
 }
 
+/// 密钥列表中的一项。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretListEntry {
     pub scope: SecretScope,
     pub name: SecretName,
 }
 
+/// 密钥后端类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum SecretsBackendKind {
@@ -88,6 +92,7 @@ pub enum SecretsBackendKind {
     Local,
 }
 
+/// 密钥读写后端的接口。
 pub trait SecretsBackend: Send + Sync {
     fn set(&self, scope: &SecretScope, name: &SecretName, value: &str) -> Result<()>;
     fn get(&self, scope: &SecretScope, name: &SecretName) -> Result<Option<String>>;
@@ -95,6 +100,7 @@ pub trait SecretsBackend: Send + Sync {
     fn list(&self, scope_filter: Option<&SecretScope>) -> Result<Vec<SecretListEntry>>;
 }
 
+/// 密钥管理器：按作用域读写。
 #[derive(Clone)]
 pub struct SecretsManager {
     backend: Arc<dyn SecretsBackend>,
@@ -157,6 +163,7 @@ impl SecretsManager {
     }
 }
 
+/// 由工作目录推导环境 ID。
 pub fn environment_id_from_cwd(cwd: &Path) -> String {
     if let Some(repo_root) = get_git_repo_root(cwd)
         && let Some(name) = repo_root.file_name()

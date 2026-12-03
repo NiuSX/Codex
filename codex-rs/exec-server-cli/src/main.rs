@@ -1,4 +1,6 @@
 //! Standalone executor entry point; startup and sandbox dispatch are shared with Codex.
+//!
+//! 独立执行器的可执行文件入口。
 
 #[cfg(all(
     target_os = "linux",

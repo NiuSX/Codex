@@ -1,4 +1,6 @@
 //! Resolve the packaged release version, compiled commit, and target of the current runtime.
+//!
+//! 解析当前运行时的发布版本、提交号与目标平台。
 
 use std::fmt;
 use std::sync::OnceLock;

@@ -6,6 +6,7 @@ mod decision;
 mod error;
 mod executable_name;
 mod policy;
+/// 执行策略规则的定义与判定。
 pub mod rule;
 
 pub use decision::Decision;

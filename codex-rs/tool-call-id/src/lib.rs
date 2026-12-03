@@ -4,6 +4,7 @@
 use serde::Deserialize;
 use serde::Serialize;
 
+/// 工具调用 ID。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ToolCallId(String);

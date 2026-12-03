@@ -1,4 +1,6 @@
 //! Codex's account-scoped store of Statsig evaluations and its policy-aware HTTP adapter.
+//!
+//! 账号维度的 Statsig 实验值与策略化 HTTP 适配。
 
 mod evaluations;
 mod telemetry;

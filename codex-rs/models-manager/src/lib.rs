@@ -1,11 +1,17 @@
+/// 模型清单缓存。
 pub mod cache;
 mod catalog;
+/// 协作模式预设。
 pub mod collaboration_mode_presets;
 pub(crate) mod config;
+/// 模型清单管理器。
 pub mod manager;
+/// 模型信息查询。
 pub mod model_info;
+/// 模型预设。
 pub mod model_presets;
 mod originator;
+/// 供依赖 crate 测试使用的夹具。
 pub mod test_support;
 
 pub use catalog::CatalogModel;

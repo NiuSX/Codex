@@ -8,6 +8,7 @@
 //! Unmatched legacy instructions supplement retained facts without claiming a known ordering.
 //! Optional handoff filtering narrows assistant context using surviving calls as relevance boundaries.
 //! Handoff projection preserves saved heartbeat instructions and the active turn's skills.
+//! 为 worker 评审者投影根会话的用户授权证据与助手上下文。
 
 use std::borrow::Cow;
 
@@ -40,7 +41,9 @@ use codex_protocol::models::MessagePhase;
 use codex_protocol::models::ResponseItem;
 use codex_protocol::protocol::MultiAgentVersion;
 
+/// 从上下文快照中挑出可作为授权证据的根会话候选项。
 impl ContextManager {
+    /// 按来源顺序整理用户指令、助手消息与已确认投递，并标记缺失项。
     pub(super) fn guardian_root_candidates(
         &self,
         budgeting: ContextBudgeting,
@@ -245,8 +248,9 @@ impl ContextManager {
     }
 }
 
+/// 向 V2 worker 提供根会话的授权快照。
 impl LocalAgentControl {
-    /// Returns bounded root conversation and authorization state for a MultiAgent V2 worker.
+    /// 返回根会话的授权与对话快照；非 V2 或调用方本身就是根时返回空。
     pub(crate) async fn root_user_authorization(
         &self,
         thread_id: ThreadId,

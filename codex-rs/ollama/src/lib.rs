@@ -1,3 +1,5 @@
+//! Ollama 本地模型服务的接入。
+
 mod client;
 mod line_buffer;
 mod parser;

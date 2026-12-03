@@ -1,3 +1,5 @@
+//! code-mode 会话提供者与工具目录。
+
 mod disabled;
 mod grpc_session;
 mod tool_catalog;

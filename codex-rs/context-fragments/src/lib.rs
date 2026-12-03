@@ -1,3 +1,5 @@
+//! 注入上下文的片段（标注内容、问答等）。
+
 mod answered_question;
 pub use answered_question::AnsweredQuestion;
 mod annotated_content;

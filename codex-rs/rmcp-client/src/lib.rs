@@ -1,3 +1,5 @@
+//! RMCP 客户端：MCP 服务器进程的连接与生命周期。
+
 mod auth_status;
 mod bounded_stdio_transport;
 mod elicitation_client_service;

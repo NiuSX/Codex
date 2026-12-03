@@ -1,3 +1,5 @@
+//! 启动前进程加固：收紧权限与环境。
+
 #[cfg(unix)]
 use std::ffi::OsString;
 

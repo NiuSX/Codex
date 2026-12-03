@@ -94,6 +94,7 @@ pub use turn_critical_path::TurnCriticalPathDurations;
 #[cfg(test)]
 mod tests;
 
+/// 当前 Unix 时间戳（秒）。
 pub fn now_unix_seconds() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -101,6 +102,7 @@ pub fn now_unix_seconds() -> u64 {
         .as_secs()
 }
 
+/// 当前 Unix 时间戳（毫秒）。
 pub fn now_unix_millis() -> u64 {
     u64::try_from(
         SystemTime::now()

@@ -62,6 +62,7 @@ pub enum InProcessServerEvent {
 /// `MessageProcessor` continues to produce that shape internally.
 pub type RequestResult = std::result::Result<JsonRpcResult, JSONRPCErrorError>;
 
+/// 远程客户端事件；含滞后丢弃提示。
 #[derive(Debug, Clone)]
 pub enum AppServerEvent {
     Lagged {
@@ -150,6 +151,7 @@ impl Error for TypedRequestError {
 /// Decode a completed transport response without holding its request future.
 // Await transport in a separate statement before calling this: dropping the
 // completed future must precede any caller-provided Deserialize implementation.
+/// 把原始响应解码为指定方法的结果类型。
 pub fn decode_typed_response<T>(
     method: &str,
     response: IoResult<RequestResult>,

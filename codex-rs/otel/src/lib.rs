@@ -1,3 +1,4 @@
+/// 凭据存储相关的有界指标，不含凭据内容。
 pub mod auth_storage;
 pub(crate) mod config;
 mod events;
@@ -57,6 +58,7 @@ pub use crate::trace_context::validate_tracestate_member;
 pub use crate::trace_context::w3c_trace_context_from_context;
 pub use codex_utils_string::sanitize_metric_tag_value;
 
+/// 工具调用审批决定的来源。
 #[derive(Debug, Clone, Serialize, Display)]
 #[serde(rename_all = "snake_case")]
 pub enum ToolDecisionSource {

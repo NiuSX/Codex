@@ -1,6 +1,10 @@
+/// 登录认证：API key、OAuth 与请求头构造。
 pub mod auth;
+/// 认证相关环境变量的遥测采集。
 pub mod auth_env_telemetry;
+/// 测试专用辅助。
 pub mod test_support;
+/// 令牌与账号数据的解析。
 pub mod token_data;
 pub use auth::WorkspaceRouting;
 pub use auth::WorkspaceRoutingRequest;

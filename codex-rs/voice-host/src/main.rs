@@ -1,5 +1,7 @@
 //! Same-build helper lifecycle with privately owned runtime, transport and opt-in local devices.
 //! Queued privacy controls take priority over starting another capture batch.
+//!
+//! 语音宿主的可执行文件入口。
 
 // Non-native helper targets negotiate transport but have no device backend to send audio.
 #[cfg_attr(

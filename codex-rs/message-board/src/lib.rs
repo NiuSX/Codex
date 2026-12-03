@@ -2,6 +2,8 @@
 //!
 //! Board identity and caller identity come from the host. Implementations own
 //! storage and notification fanout. Shared tools are registered by consumers.
+//!
+//! 消息板操作：本地、内存与远程后端可互换。
 
 mod api;
 mod host;

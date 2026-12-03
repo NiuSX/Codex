@@ -1,3 +1,5 @@
+//! 线程管理器的示例程序。
+
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::io::IsTerminal;

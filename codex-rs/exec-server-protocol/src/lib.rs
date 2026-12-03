@@ -3,6 +3,7 @@ mod environment_config;
 mod network_policy;
 mod process_id;
 mod protocol;
+/// exec-server 使用的 JSON-RPC 消息封装。
 pub mod rpc;
 
 pub use capabilities::*;

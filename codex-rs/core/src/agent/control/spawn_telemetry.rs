@@ -2,6 +2,7 @@
 //!
 //! Runtime values are collapsed to bounded labels before emission. Failed spawns do not emit
 //! partial phase timings.
+//! 成功派生的分阶段耗时指标。
 
 use crate::agent::types::SpawnAgentForkMode;
 use codex_otel::SessionTelemetry;
@@ -9,6 +10,7 @@ use codex_protocol::protocol::MultiAgentVersion;
 use codex_protocol::protocol::ThreadHistoryMode;
 use std::time::Duration;
 
+/// 一次成功派生中各阶段的耗时。
 pub(super) struct SpawnMeasurements {
     pub(super) history_mode: ThreadHistoryMode,
     pub(super) residency_reservation: Option<Duration>,
@@ -19,6 +21,7 @@ pub(super) struct SpawnMeasurements {
     pub(super) total: Duration,
 }
 
+/// 把耗时按有限的标签集合上报为分阶段指标。
 pub(super) fn record_spawn_success(
     telemetry: &SessionTelemetry,
     fork_mode: Option<&SpawnAgentForkMode>,

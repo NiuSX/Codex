@@ -1,5 +1,6 @@
 //! Exposes local status changes as shared agent snapshots instead of Tokio receivers.
 //! Subscriptions retain no runtime handle and preserve the watch channel's coalescing.
+//! 把本地状态变化暴露为共享快照流，而不是直接暴露 Tokio 接收端。
 
 use super::LocalAgentControl;
 use crate::agent::api::AgentInfo;
@@ -11,11 +12,12 @@ use futures::stream;
 use futures::stream::BoxStream;
 use std::sync::Arc;
 
-/// An initial runtime snapshot followed by coalesced status changes. The stream ends
-/// when that local runtime's status channel closes; it does not follow a later reload.
+/// 首帧快照后接续状态变化流的订阅类型。
 pub(crate) type StatusSubscription = BoxStream<'static, CodexResult<AgentInfo>>;
 
+/// 订阅代理的状态变化。
 impl LocalAgentControl {
+    /// 先发一帧初始快照，再持续推送合并后的状态变化。
     pub(crate) async fn subscribe_status(
         &self,
         agent_id: ThreadId,

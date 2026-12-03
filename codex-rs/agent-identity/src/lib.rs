@@ -45,6 +45,7 @@ const STAGING_AGENT_IDENTITY_AUTHAPI_BASE_URL: &str = "https://auth.api.openai.o
 const AGENT_IDENTITY_KEY_SEED_BYTES: usize = 64;
 const AGENT_IDENTITY_KEY_DERIVATION_CONTEXT: &[u8] = b"codex-agent-identity-ed25519-v1";
 
+/// ChatGPT 后端环境：生产或预发布。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatGptEnvironment {
     #[default]
@@ -100,6 +101,7 @@ pub struct AgentIdentityKey<'a> {
     pub private_key_pkcs8_base64: &'a str,
 }
 
+/// 代理物料清单：上报版本、运行框架与构建信息。
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AgentBillOfMaterials {
     pub agent_version: String,
@@ -107,6 +109,7 @@ pub struct AgentBillOfMaterials {
     pub running_location: String,
 }
 
+/// 新生成的代理密钥对：PKCS#8 私钥与 SSH 公钥。
 pub struct GeneratedAgentKeyMaterial {
     pub private_key_pkcs8_base64: String,
     pub public_key_ssh: String,
@@ -230,6 +233,7 @@ fn is_retryable_registration_status(status: StatusCode) -> bool {
     status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
 }
 
+/// 为指定任务生成代理身份鉴权头。
 pub fn authorization_header_for_agent_task(
     key: AgentIdentityKey<'_>,
     task_id: &str,
@@ -245,6 +249,7 @@ pub fn authorization_header_for_agent_task(
     Ok(format!("AgentAssertion {serialized_assertion}"))
 }
 
+/// 拉取代理身份的 JWKS 公钥集。
 pub async fn fetch_agent_identity_jwks(
     client: &HttpClient,
     agent_identity_jwt_base_url: &str,
@@ -264,6 +269,7 @@ pub async fn fetch_agent_identity_jwks(
         .context("failed to decode agent identity JWKS")
 }
 
+/// 校验并解码代理身份 JWT，返回其中的声明。
 pub fn decode_agent_identity_jwt(
     jwt: &str,
     jwks: Option<&JwkSet>,
@@ -304,6 +310,7 @@ fn decode_agent_identity_jwt_payload<T: DeserializeOwned>(jwt: &str) -> Result<T
     serde_json::from_slice(&payload_bytes).context("agent identity JWT payload is not valid JSON")
 }
 
+/// 用代理私钥签名任务注册请求体。
 pub fn sign_task_registration_payload(
     key: AgentIdentityKey<'_>,
     timestamp: &str,
@@ -313,6 +320,7 @@ pub fn sign_task_registration_payload(
     Ok(BASE64_STANDARD.encode(signing_key.sign(payload.as_bytes()).to_bytes()))
 }
 
+/// 向后端注册一次代理任务，返回任务 ID。
 pub async fn register_agent_task(
     client: &HttpClient,
     agent_identity_authapi_base_url: &str,
@@ -356,6 +364,7 @@ pub async fn register_agent_task(
     task_id_from_register_task_response(key, response)
 }
 
+/// 向后端注册代理身份，换取身份凭证。
 pub async fn register_agent_identity(
     client: &HttpClient,
     agent_identity_authapi_base_url: &str,
@@ -409,6 +418,7 @@ fn task_id_from_register_task_response(
     decrypt_task_id_response(key, &encrypted_task_id)
 }
 
+/// 解密后端返回的加密任务 ID。
 pub fn decrypt_task_id_response(
     key: AgentIdentityKey<'_>,
     encrypted_task_id: &str,
@@ -423,6 +433,7 @@ pub fn decrypt_task_id_response(
     String::from_utf8(plaintext).context("decrypted task id is not valid UTF-8")
 }
 
+/// 生成新的代理密钥对。
 pub fn generate_agent_key_material() -> Result<GeneratedAgentKeyMaterial> {
     let mut seed_material = [0u8; AGENT_IDENTITY_KEY_SEED_BYTES];
     OsRng
@@ -446,6 +457,7 @@ pub fn generate_agent_key_material() -> Result<GeneratedAgentKeyMaterial> {
     })
 }
 
+/// 由 PKCS#8 私钥导出 SSH 格式公钥。
 pub fn public_key_ssh_from_private_key_pkcs8_base64(
     private_key_pkcs8_base64: &str,
 ) -> Result<String> {
@@ -453,6 +465,7 @@ pub fn public_key_ssh_from_private_key_pkcs8_base64(
     Ok(encode_ssh_ed25519_public_key(&signing_key.verifying_key()))
 }
 
+/// 由 PKCS#8 私钥导出 Ed25519 验签公钥。
 pub fn verifying_key_from_private_key_pkcs8_base64(
     private_key_pkcs8_base64: &str,
 ) -> Result<VerifyingKey> {
@@ -460,6 +473,7 @@ pub fn verifying_key_from_private_key_pkcs8_base64(
     Ok(signing_key.verifying_key())
 }
 
+/// 由 PKCS#8 私钥导出 Curve25519 密钥（用于解密）。
 pub fn curve25519_secret_key_from_private_key_pkcs8_base64(
     private_key_pkcs8_base64: &str,
 ) -> Result<Curve25519SecretKey> {
@@ -467,10 +481,12 @@ pub fn curve25519_secret_key_from_private_key_pkcs8_base64(
     Ok(curve25519_secret_key_from_signing_key(&signing_key))
 }
 
+/// 拼接代理身份注册的完整 URL。
 pub fn agent_registration_url(agent_identity_authapi_base_url: &str) -> String {
     agent_identity_authapi_url(agent_identity_authapi_base_url, "/v1/agent/register")
 }
 
+/// 拼接指定运行时的任务注册 URL。
 pub fn agent_task_registration_url(
     agent_identity_authapi_base_url: &str,
     agent_runtime_id: &str,
@@ -481,6 +497,7 @@ pub fn agent_task_registration_url(
     )
 }
 
+/// 拼接代理身份 JWKS 的完整 URL。
 pub fn agent_identity_jwks_url(agent_identity_jwt_base_url: &str) -> String {
     let trimmed = agent_identity_jwt_base_url.trim_end_matches('/');
     if trimmed.contains("/backend-api") {
@@ -495,6 +512,7 @@ fn agent_identity_authapi_url(agent_identity_authapi_base_url: &str, api_path: &
     format!("{base_url}{api_path}")
 }
 
+/// 按会话来源构造代理物料清单。
 pub fn build_abom(session_source: SessionSource) -> AgentBillOfMaterials {
     AgentBillOfMaterials {
         agent_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -512,6 +530,7 @@ pub fn build_abom(session_source: SessionSource) -> AgentBillOfMaterials {
     }
 }
 
+/// 把 Ed25519 公钥编码成 `ssh-ed25519` 文本格式。
 pub fn encode_ssh_ed25519_public_key(verifying_key: &VerifyingKey) -> String {
     let mut blob = Vec::with_capacity(4 + 11 + 4 + 32);
     append_ssh_string(&mut blob, b"ssh-ed25519");

@@ -1,3 +1,5 @@
+//! Codex 命令行主入口。
+
 use clap::Args;
 use clap::CommandFactory;
 use clap::Parser;

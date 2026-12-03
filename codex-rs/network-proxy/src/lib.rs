@@ -1,5 +1,7 @@
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
+//! 受管网络代理的启动与访问策略。
+
 mod attribution;
 mod authorization_path;
 mod aws_sigv4;

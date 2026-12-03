@@ -1,4 +1,6 @@
 //! Allocates thread context IDs shared by history and inference.
+//!
+//! 分配历史与推理共享的线程上下文 ID。
 
 use codex_protocol::ContextWindowId;
 use codex_protocol::ResponseItemId;

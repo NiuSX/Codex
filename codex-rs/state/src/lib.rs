@@ -13,6 +13,7 @@ const _: () = assert!(
 mod audit;
 mod delegated_preview;
 mod extract;
+/// 把 tracing 日志写入本地 SQLite。
 pub mod log_db;
 mod migrations;
 mod model;

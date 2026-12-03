@@ -6,6 +6,8 @@
 //!
 //! Only the recording executable replays raw events. Consumers read the reduced
 //! `state.json` and use manifest metadata for bundle discovery. See `README.md`.
+//!
+//! rollout trace 包格式、写入器与归约器。
 
 mod bundle;
 mod code_cell;

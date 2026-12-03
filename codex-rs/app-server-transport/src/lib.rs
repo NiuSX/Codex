@@ -1,3 +1,4 @@
+/// 守护进程重启时使用的磁盘候选集。
 pub mod daemon_recovery;
 #[cfg(any(windows, test))]
 mod daemon_shutdown;

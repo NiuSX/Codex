@@ -1,3 +1,5 @@
+//! bubblewrap 沙箱 helper 的入口。
+
 #[cfg(all(target_os = "linux", bwrap_available))]
 fn main() {
     use std::ffi::CStr;

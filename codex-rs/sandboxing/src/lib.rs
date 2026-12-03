@@ -1,11 +1,14 @@
 #[cfg(target_os = "linux")]
 mod bwrap;
 mod denial;
+/// Linux 沙箱（bubblewrap / Landlock）。
 pub mod linux;
 mod linux_pid_namespace;
 mod manager;
+/// 沙箱策略在各平台间的转换。
 pub mod policy_transforms;
 mod sandbox_integrity;
+/// macOS Seatbelt 沙箱。
 #[cfg(target_os = "macos")]
 pub mod seatbelt;
 mod spawn;
@@ -69,6 +72,7 @@ pub use windows::windows_sandbox_uses_elevated_backend;
 
 use codex_protocol::error::CodexErr;
 
+/// 系统级 bubblewrap 相关的警告（非 Linux 为空实现）。
 #[cfg(not(target_os = "linux"))]
 pub fn system_bwrap_warning(
     _permission_profile: &codex_protocol::models::PermissionProfile,

@@ -1,5 +1,6 @@
 //! Shared state and startup bindings for one local agent tree.
 //! Registry identity is allocation identity; cloning this handle preserves ownership checks.
+//! 一棵本地代理树共享的运行时状态：成员准入、关闭/挂起流程与失败报告。
 
 use super::LocalAgentControl;
 use super::execution::AgentExecutionLimiter;
@@ -38,9 +39,10 @@ use tokio_util::task::TaskTracker;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use uuid::Uuid;
 
-// Avoid retaining an unbounded number of failures during a long-lived tree's lifetime.
+/// 关闭失败记录的保留上限，避免长生命周期的树无限累积。
 const MAX_RETAINED_SHUTDOWN_FAILURES: usize = 64;
 
+/// 一棵代理树的关闭状态：成员计数、失败报告、最终归属与挂起信息。
 #[derive(Debug)]
 pub(crate) struct AgentTreeShutdownState {
     members: TaskTracker,
@@ -50,6 +52,7 @@ pub(crate) struct AgentTreeShutdownState {
     children: Mutex<HashMap<ThreadId, TaskTracker>>,
 }
 
+/// 树的最终归属：整体关闭，或为根线程保存结果后挂起。
 #[derive(Debug)]
 enum TreeDisposition {
     Shutdown,
@@ -59,6 +62,7 @@ enum TreeDisposition {
     },
 }
 
+/// 默认构造空的成员跟踪器与失败报告。
 impl Default for AgentTreeShutdownState {
     fn default() -> Self {
         Self {
@@ -75,13 +79,16 @@ impl Default for AgentTreeShutdownState {
     }
 }
 
+/// 关闭流程的等待、快照读取与失败记录。
 impl AgentTreeShutdownState {
+    /// 等待树关闭完成，失败时归一化为 Fatal 错误。
     pub(crate) async fn wait(&self) -> CodexResult<()> {
         self.wait_detailed()
             .await
             .map_err(|_| CodexErr::Fatal("agent tree shutdown did not complete cleanly".to_owned()))
     }
 
+    /// 等待全部成员与淘汰写线程结束，返回完整关闭报告。
     pub(crate) async fn wait_detailed(&self) -> Result<(), AgentTreeShutdownReport> {
         self.members.wait().await;
         // The source may need to reopen an evicted parent's writer after all live
@@ -104,6 +111,7 @@ impl AgentTreeShutdownState {
         }
     }
 
+    /// 等待关闭完成后取出挂起快照。
     pub(crate) async fn suspended_tree(&self) -> CodexResult<SuspendedAgentTree> {
         self.wait().await?;
         Ok(self
@@ -113,6 +121,7 @@ impl AgentTreeShutdownState {
             .clone())
     }
 
+    /// 记录一次关闭失败；超过上限时只累加省略计数，并输出告警。
     fn record_failure(&self, failure: AgentTreeShutdownFailure) {
         let tree_id = {
             let mut report = self.report.lock().unwrap_or_else(PoisonError::into_inner);
@@ -142,6 +151,7 @@ impl AgentTreeShutdownState {
     }
 }
 
+/// 树成员凭据：持有期间阻止树关闭完成。
 #[derive(Clone)]
 pub(crate) struct AgentTreeMembership {
     state: Arc<AgentTreeShutdownState>,
@@ -149,7 +159,9 @@ pub(crate) struct AgentTreeMembership {
     _child: Option<TaskTrackerToken>,
 }
 
+/// 把成员凭据转换为必须显式完成的清收守卫。
 impl AgentTreeMembership {
+    /// 转换出清收守卫，未调用 complete 即视为失败。
     pub(crate) fn into_teardown_guard(
         self,
         operation: &'static str,
@@ -172,7 +184,9 @@ pub(crate) struct AgentTreeTeardownGuard {
     completed: bool,
 }
 
+/// 清收守卫的克隆、线程绑定与完成标记。
 impl AgentTreeTeardownGuard {
+    /// 克隆出独立守卫，供并行的清收步骤使用。
     pub(crate) fn clone_for_teardown(
         &self,
         operation: &'static str,
@@ -183,10 +197,12 @@ impl AgentTreeTeardownGuard {
             .into_teardown_guard(operation, thread_id)
     }
 
+    /// 补记该守卫负责的线程 ID，便于失败时定位。
     pub(crate) fn set_thread_id(&mut self, thread_id: ThreadId) {
         self.thread_id = Some(thread_id);
     }
 
+    /// 记录一次带阶段与错误类型的关闭失败。
     pub(crate) fn record_shutdown_failure(&self, phase: &'static str, error_kind: &'static str) {
         self.membership
             .state
@@ -198,11 +214,13 @@ impl AgentTreeTeardownGuard {
             ));
     }
 
+    /// 标记清收正常结束，Drop 时不再记为失败。
     pub(crate) fn complete(mut self) {
         self.completed = true;
     }
 }
 
+/// 未完成即被销毁时，按“守卫被丢弃”记一次失败。
 impl Drop for AgentTreeTeardownGuard {
     fn drop(&mut self) {
         if !self.completed {
@@ -244,7 +262,9 @@ pub(crate) struct LocalAgentRuntime {
     shutdown_state: Arc<AgentTreeShutdownState>,
 }
 
+/// 运行时构造，以及树级的等待与控制器绑定。
 impl LocalAgentRuntime {
+    /// 按给定管理器、线程 ID 生成器与预算配置创建运行时。
     pub(super) fn new(
         manager: Weak<ThreadManagerState>,
         thread_id_generator: ThreadIdGenerator,
@@ -270,6 +290,7 @@ impl LocalAgentRuntime {
         runtime
     }
 
+    /// 等待指定父线程派生的子线程全部结束。
     pub(crate) async fn wait_for_children(&self, parent: ThreadId) {
         let children = self
             .shutdown_state
@@ -284,6 +305,7 @@ impl LocalAgentRuntime {
         }
     }
 
+    /// 登记会话成员，并按父线程归入对应的子线程跟踪组。
     pub(crate) fn admit_session(
         &self,
         parent: Option<ThreadId>,
@@ -299,6 +321,7 @@ impl LocalAgentRuntime {
         Ok(membership)
     }
 
+    /// 返回本树唯一 ID，用于串联日志与关闭报告。
     pub(crate) fn tree_id(&self) -> Uuid {
         self.shutdown_state
             .report
@@ -316,8 +339,7 @@ impl LocalAgentRuntime {
     }
 }
 
-/// Local construction binds identity after reading history. Hosts and internal children
-/// provide an already-bound controller without selecting a backend again.
+/// 本地控制器的初始化方式：内部构造，或由宿主直接提供。
 #[derive(Clone)]
 pub(crate) enum AgentControlInit {
     Local(LocalAgentControl),
@@ -327,13 +349,16 @@ pub(crate) enum AgentControlInit {
     },
 }
 
+/// 由本地控制器隐式得到初始化枚举。
 impl From<LocalAgentControl> for AgentControlInit {
     fn from(control: LocalAgentControl) -> Self {
         Self::Local(control)
     }
 }
 
+/// 从初始化枚举中取出运行时与控制器的只读引用。
 impl AgentControlInit {
+    /// 返回对应的本地运行时。
     pub(crate) fn runtime(&self) -> &LocalAgentRuntime {
         match self {
             Self::Local(control) => &control.runtime,
@@ -341,6 +366,7 @@ impl AgentControlInit {
         }
     }
 
+    /// 返回共享控制器 trait 对象。
     pub(crate) fn control(&self) -> &dyn AgentControl {
         match self {
             Self::Local(control) => control,
@@ -349,7 +375,9 @@ impl AgentControlInit {
     }
 }
 
+/// 树的成员准入、关闭与挂起，以及追踪信息获取。
 impl LocalAgentRuntime {
+    /// 申请一个树成员名额；树已关闭时拒绝新的启动。
     pub(crate) fn admit_start(&self) -> CodexResult<AgentTreeMembership> {
         if self.shutdown_state.members.is_closed() {
             return Err(
@@ -373,6 +401,7 @@ impl LocalAgentRuntime {
         Ok(membership)
     }
 
+    /// 发起整树关闭：关闭成员栅栏、取消令牌并回收邮箱。
     pub(crate) fn request_shutdown(&self) -> Arc<AgentTreeShutdownState> {
         let disposition = self
             .shutdown_state
@@ -386,6 +415,7 @@ impl LocalAgentRuntime {
         Arc::clone(&self.shutdown_state)
     }
 
+    /// 以根线程为前提挂起整棵树；归属不一致时返回错误。
     pub(crate) fn request_suspension(
         &self,
         root: ThreadId,
@@ -420,6 +450,7 @@ impl LocalAgentRuntime {
         Ok(self.request_shutdown())
     }
 
+    /// 淘汰父线程前把未确认结果落盘，避免结果丢失。
     async fn save_results_after_eviction(&self) -> Result<(), AgentTreeShutdownFailure> {
         self.shutdown_state.members.wait().await;
         if self.unconfirmed_results.load(Ordering::Acquire) == 0 {
@@ -484,6 +515,7 @@ impl LocalAgentRuntime {
         Ok(())
     }
 
+    /// 若已进入挂起流程，返回挂起的根线程 ID。
     pub(crate) fn suspension_root(&self) -> Option<ThreadId> {
         match self.shutdown_state.disposition.get() {
             Some(TreeDisposition::Suspend { root, .. }) => Some(*root),
@@ -491,6 +523,7 @@ impl LocalAgentRuntime {
         }
     }
 
+    /// 记录根线程唤醒前所属的轮次，用于恢复时续接。
     pub(crate) fn record_root_wake_after(&self, previous_turn_id: String) {
         self.shutdown_state
             .suspended
@@ -499,6 +532,7 @@ impl LocalAgentRuntime {
             .wake_root_after = Some(previous_turn_id);
     }
 
+    /// 记录挂起时的根轮次或子线程轮次。
     pub(crate) fn record_suspended_turn(&self, thread_id: ThreadId, turn_id: String) {
         let mut tree = self
             .shutdown_state
@@ -519,6 +553,7 @@ impl LocalAgentRuntime {
         self.shutdown_state.record_failure(failure);
     }
 
+    /// 用运行时的生成器分配新的线程 ID。
     pub(crate) fn generate_thread_id(&self) -> ThreadId {
         (self.thread_id_generator)()
     }
@@ -552,6 +587,7 @@ impl LocalAgentRuntime {
             .unwrap_or_else(ThreadTraceContext::disabled)
     }
 
+    /// 解析根线程的指令提供器，并在需要时共享给子代理。
     pub(crate) fn root_thread_instructions_provider(
         &self,
         root_thread_id: ThreadId,

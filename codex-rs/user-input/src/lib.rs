@@ -1,4 +1,6 @@
 //! Captures user attachments and renders resolved input for model requests.
+//!
+//! 采集用户附件并渲染为模型请求输入。
 
 mod local_media;
 mod resolved_user_input;

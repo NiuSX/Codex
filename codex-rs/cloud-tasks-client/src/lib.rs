@@ -1,3 +1,5 @@
+//! 云端任务 API 客户端。
+
 mod api;
 
 pub use api::ApplyOutcome;

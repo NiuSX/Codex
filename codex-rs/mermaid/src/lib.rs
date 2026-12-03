@@ -4,6 +4,8 @@
 //! Graph edges own separate lanes and endpoint positions. Crossings never join routes. Unsupported
 //! syntax and outputs exceeding the caller's width return errors, leaving source fallback to
 //! the caller. This crate performs no I/O and does not depend on a Mermaid implementation.
+//!
+//! 面向终端的 Mermaid 图形渲染原型。
 
 mod draw;
 mod output;

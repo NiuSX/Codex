@@ -259,5 +259,6 @@ pub use telemetry::ExecServerTelemetry;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use sandbox_integrity::run_integrity_checks;
 
+/// 沙箱完整性检查钩子，当前为空实现。
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 pub async fn run_integrity_checks(_request: codex_sandboxing::SandboxIntegrityRequest<'_>) {}

@@ -13,6 +13,7 @@ use syn::LitStr;
 use syn::Type;
 use syn::parse_macro_input;
 
+/// `ExperimentalApi` 派生宏：按实验特性生成门控代码。
 #[proc_macro_derive(ExperimentalApi, attributes(experimental))]
 pub fn derive_experimental_api(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

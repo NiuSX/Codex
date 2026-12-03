@@ -1,6 +1,8 @@
 //! MCP adapters and HTTP transport for existing board tools.
 //! Bound adapters fix caller identity; HTTP validates it against the configured host.
 //! Storage, permissions and notification delivery remain owned by the board.
+//!
+//! 把消息板工具包装成 MCP 适配器。
 
 mod app_server;
 mod http;

@@ -1,3 +1,5 @@
+//! codex-exec 可执行文件入口：解析参数并交给 exec 主流程。
+
 // Release builds exceed rustc's default query depth when laying out the async
 // MessageProcessor::handle_initialized_client_request future.
 #![recursion_limit = "256"]

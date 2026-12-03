@@ -1,5 +1,6 @@
 //! Local registry lookups for startup, legacy context and loaded descendant checks.
 //! These use the same local registry and thread manager as lifecycle operations.
+//! 基于本地注册表的查询：会话根登记、代理元数据与派生子树的遍历。
 
 use super::LocalAgentRuntime;
 use crate::agent::types::AgentMetadata;
@@ -12,7 +13,9 @@ use codex_protocol::error::Result as CodexResult;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+/// 基于注册表的只读查询：会话根、代理元数据与派生关系。
 impl LocalAgentRuntime {
+    /// 没有父线程时，把当前线程登记为会话根。
     pub(crate) fn register_session_root(
         &self,
         current_thread_id: ThreadId,
@@ -23,12 +26,14 @@ impl LocalAgentRuntime {
         }
     }
 
+    /// 取代理元数据；未登记时返回 ThreadNotFound。
     pub(crate) fn ensure_agent_known(&self, agent_id: ThreadId) -> CodexResult<AgentMetadata> {
         self.registry
             .agent_metadata_for_thread(agent_id)
             .ok_or_else(|| CodexErr::ThreadNotFound(agent_id))
     }
 
+    /// 返回该代理及其全部存活派生线程的 ID。
     pub(crate) async fn list_live_agent_subtree_thread_ids(
         &self,
         agent_id: ThreadId,
@@ -38,6 +43,7 @@ impl LocalAgentRuntime {
         Ok(thread_ids)
     }
 
+    /// 把子代理渲染成旧版环境上下文中的逐行描述。
     pub(crate) async fn format_legacy_environment_context_subagents(
         &self,
         parent_thread_id: ThreadId,
@@ -59,6 +65,7 @@ impl LocalAgentRuntime {
             .join("\n")
     }
 
+    /// 按父线程返回其存活的派生子线程及元数据。
     pub(super) async fn open_thread_spawn_children(
         &self,
         parent_thread_id: ThreadId,
@@ -69,6 +76,7 @@ impl LocalAgentRuntime {
             .unwrap_or_default())
     }
 
+    /// 汇总所有存活派生边，按父线程分组并按路径排序。
     pub(super) async fn live_thread_spawn_children(
         &self,
     ) -> CodexResult<HashMap<ThreadId, Vec<(ThreadId, AgentMetadata)>>> {
@@ -104,6 +112,7 @@ impl LocalAgentRuntime {
         Ok(children_by_parent)
     }
 
+    /// 用栈深度优先遍历派生子图，返回所有后代线程 ID。
     pub(super) async fn live_thread_spawn_descendants(
         &self,
         root_thread_id: ThreadId,
@@ -130,6 +139,7 @@ impl LocalAgentRuntime {
         Ok(descendants)
     }
 
+    /// 把弱引用升级为管理器；管理器已释放时报错。
     pub(in crate::agent) fn upgrade(&self) -> CodexResult<Arc<ThreadManagerState>> {
         self.manager.upgrade().ok_or_else(|| {
             CodexErr::UnsupportedOperation("thread manager dropped".to_string())

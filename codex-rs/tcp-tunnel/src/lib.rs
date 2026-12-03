@@ -39,6 +39,7 @@ const PROXY_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_FIELD_SECTION_SIZE: u64 = 64 * 1024;
 const MAX_TOKEN_BYTES: usize = 64 * 1024;
 
+/// 隧道启动参数。
 #[derive(Debug, ClapArgs)]
 pub struct Args {
     /// Verified HTTPS gateway origin.

@@ -22,6 +22,7 @@ pub use prepare_install::InstallRequest;
 pub use prepare_install::update_from_cli;
 mod remote_control_client;
 mod settings;
+/// 守护进程的有限观测指标，不向外部导出遥测数据。
 pub mod telemetry;
 mod thread_recovery;
 mod update_loop;
@@ -71,6 +72,7 @@ const OPERATION_LOCK_FILE_NAME: &str = "daemon.lock";
 const SETTINGS_FILE_NAME: &str = "settings.json";
 const STATE_DIR_NAME: &str = "app-server-daemon";
 
+/// 守护进程生命周期命令（启动等）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LifecycleCommand {
     Start {
@@ -83,6 +85,7 @@ pub enum LifecycleCommand {
     Version,
 }
 
+/// 生命周期命令的执行结果状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LifecycleStatus {
@@ -94,6 +97,7 @@ pub enum LifecycleStatus {
     Running,
 }
 
+/// 生命周期命令的输出。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LifecycleOutput {
@@ -111,6 +115,7 @@ pub struct LifecycleOutput {
     pub app_server_version: Option<String>,
 }
 
+/// 引导阶段的选项。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BootstrapOptions {
     pub remote_control_enabled: bool,
@@ -122,12 +127,14 @@ pub async fn probe_app_server_version(socket_path: &Path) -> Result<String> {
     Ok(client::probe(socket_path).await?.app_server_version)
 }
 
+/// 引导结果状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BootstrapStatus {
     Bootstrapped,
 }
 
+/// 引导输出：状态与后端类型。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapOutput {
@@ -142,6 +149,7 @@ pub struct BootstrapOutput {
     pub app_server_version: String,
 }
 
+/// 更新结果：已更新或无更新。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum UpdateStatus {
@@ -150,6 +158,7 @@ pub enum UpdateStatus {
     Unsupported,
 }
 
+/// 更新输出：受管可执行文件路径等。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateOutput {
@@ -160,6 +169,7 @@ pub struct UpdateOutput {
     pub message: String,
 }
 
+/// 远程控制的启动结果：引导或启动。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum RemoteControlStartOutput {
@@ -167,6 +177,7 @@ pub enum RemoteControlStartOutput {
     Start(LifecycleOutput),
 }
 
+/// 远程控制的就绪状态。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteControlReadyStatus {
     pub status: RemoteControlConnectionStatus,
@@ -175,12 +186,14 @@ pub struct RemoteControlReadyStatus {
     pub timed_out: bool,
 }
 
+/// 远程控制就绪的完整输出。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteControlReadyOutput {
     pub daemon: RemoteControlStartOutput,
     pub remote_control: RemoteControlReadyStatus,
 }
 
+/// 远程控制的开关模式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RemoteControlMode {
     Enabled,
@@ -193,6 +206,7 @@ impl RemoteControlMode {
     }
 }
 
+/// 远程控制当前状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RemoteControlStatus {
@@ -202,6 +216,7 @@ pub enum RemoteControlStatus {
     AlreadyDisabled,
 }
 
+/// 远程控制切换操作的输出。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteControlOutput {
@@ -241,6 +256,7 @@ enum RestartDecision {
     Restart,
 }
 
+/// 执行生命周期命令。
 pub async fn run(command: LifecycleCommand) -> Result<LifecycleOutput> {
     ensure_supported_platform()?;
     #[cfg(windows)]
@@ -254,6 +270,7 @@ pub async fn run(command: LifecycleCommand) -> Result<LifecycleOutput> {
     Box::pin(Daemon::from_environment()?.run(command)).await
 }
 
+/// 执行守护进程引导。
 pub async fn bootstrap(options: BootstrapOptions) -> Result<BootstrapOutput> {
     ensure_supported_platform()?;
     #[cfg(windows)]
@@ -261,6 +278,7 @@ pub async fn bootstrap(options: BootstrapOptions) -> Result<BootstrapOutput> {
     Box::pin(Daemon::from_environment()?.bootstrap(options)).await
 }
 
+/// 确保远程控制可用并返回就绪信息。
 pub async fn ensure_remote_control_ready() -> Result<RemoteControlReadyOutput> {
     ensure_supported_platform()?;
     #[cfg(windows)]
@@ -268,6 +286,7 @@ pub async fn ensure_remote_control_ready() -> Result<RemoteControlReadyOutput> {
     Box::pin(Daemon::from_environment()?.ensure_remote_control_ready()).await
 }
 
+/// 在指定 socket 上启用远程控制。
 pub async fn enable_remote_control_on_socket(
     socket_path: &Path,
     connect_timeout: Duration,
@@ -289,6 +308,7 @@ pub async fn start_remote_control_pairing() -> Result<RemoteControlPairingStartR
     remote_control_client::start_pairing(&daemon.socket_path).await
 }
 
+/// 开启或关闭远程控制。
 pub async fn set_remote_control(mode: RemoteControlMode) -> Result<RemoteControlOutput> {
     ensure_supported_platform()?;
     #[cfg(windows)]
@@ -296,6 +316,7 @@ pub async fn set_remote_control(mode: RemoteControlMode) -> Result<RemoteControl
     Box::pin(Daemon::from_environment()?.set_remote_control(mode)).await
 }
 
+/// 守护进程更新循环：监控 PID 变化并重启。
 pub async fn run_pid_update_loop(
     http_client_factory: codex_http_client::HttpClientFactory,
     restore_release: Option<String>,
@@ -325,6 +346,7 @@ pub async fn ensure_updates_allowed() -> Result<()> {
     update_policy::ensure_allowed(&Daemon::from_environment()?).await
 }
 
+/// 把受管 Codex 更新到最新版本。
 pub async fn update(
     http_client_factory: codex_http_client::HttpClientFactory,
 ) -> Result<UpdateOutput> {

@@ -1,5 +1,7 @@
 //! Startup shared by the full Codex CLI and the standalone executor.
 //! Internal sandbox and filesystem re-exec modes always dispatch before argument parsing.
+//!
+//! 完整 CLI 与独立执行器共用的启动逻辑。
 
 use clap::CommandFactory;
 use clap::Parser;

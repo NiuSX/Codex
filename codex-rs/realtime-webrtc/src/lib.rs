@@ -1,3 +1,5 @@
+//! 实时语音会话的 WebRTC 传输。
+
 mod client;
 mod helper_exit;
 #[cfg(any(target_os = "linux", test))]
