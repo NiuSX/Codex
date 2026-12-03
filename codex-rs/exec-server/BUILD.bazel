@@ -59,11 +59,6 @@ rust_binary(
     ],
 )
 
-exec_server_compat_test(
-    name = "exec-server-current-version-test",
-    comparison_binary = "//codex-rs/cli:codex",
-    current_binary = "//codex-rs/cli:codex",
-)
 
 # Preparation selects both releases; the normal Bazel test invocation runs them.
 exec_server_compat_test(

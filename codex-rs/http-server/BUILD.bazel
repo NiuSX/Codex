@@ -1,0 +1,12 @@
+load("//:defs.bzl", "codex_rust_crate")
+load("//bazel/rules:runtime_package.bzl", "release_binary")
+
+codex_rust_crate(
+    name = "http-server",
+    crate_name = "codex_http_server",
+    crate_srcs = [],
+)
+
+release_binary(
+    binary = ":codex-http-server",
+)
