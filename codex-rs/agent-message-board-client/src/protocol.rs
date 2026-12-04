@@ -1,4 +1,4 @@
-//! Versioned service requests reuse board operations; only host identity travels separately.
+//! 版本化的服务请求复用消息板操作；只有宿主身份单独传递。
 
 use chrono::DateTime;
 use chrono::Utc;
@@ -19,15 +19,18 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::fmt;
 
+/// 请求体大小上限：512 KiB。
 pub(crate) const MAX_BODY: usize = 512 * 1024;
+/// 响应体大小上限：1 MiB。
 pub(crate) const MAX_RESPONSE: usize = 1024 * 1024;
 
-/// A host credential. Debug output must never reveal its contents.
+/// 宿主凭证。Debug 输出绝不能泄露其内容。
 #[derive(Clone, Serialize)]
 #[serde(transparent)]
 pub struct AccessToken(pub(crate) String);
 
 impl AccessToken {
+    /// 校验并构造访问令牌：长度 32–4096 字节，且为不含空白的可见 ASCII。
     pub fn new(value: String) -> anyhow::Result<Self> {
         anyhow::ensure!(
             (32..=4096).contains(&value.len()),
@@ -42,22 +45,26 @@ impl AccessToken {
 }
 
 impl<'de> Deserialize<'de> for AccessToken {
+    /// 反序列化时也走 `new` 的校验逻辑。
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Self::new(String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
     }
 }
 
 impl fmt::Debug for AccessToken {
+    /// 手动实现 Debug，避免泄露令牌内容。
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("AccessToken([REDACTED])")
     }
 }
 
+/// 成员注册请求体：线程 ID -> agent 路径的映射。
 #[derive(Serialize)]
 pub(crate) struct Registration {
     pub(crate) members: HashMap<ThreadId, AgentPath>,
 }
 
+/// 一次操作调用：调用者、可选时间戳，以及被扁平化展开的操作本身。
 #[derive(Serialize)]
 pub(crate) struct Call {
     pub(crate) caller: ThreadId,
@@ -66,6 +73,7 @@ pub(crate) struct Call {
     pub(crate) operation: Operation,
 }
 
+/// 可执行的消息板操作；序列化为 `{method, params}` 形式，method 使用 snake_case。
 #[derive(Serialize)]
 #[serde(tag = "method", content = "params", rename_all = "snake_case")]
 pub(crate) enum Operation {
@@ -79,14 +87,15 @@ pub(crate) enum Operation {
     SetSubscription(SubscriptionRequest),
 }
 
+/// 通知订阅请求体：调用者与回合 ID。
 #[derive(Serialize)]
 pub(crate) struct Watch {
     pub(crate) caller: ThreadId,
     pub(crate) turn_id: String,
 }
 
-/// A best-effort preview bound to the receiving turn. Hosts must atomically check
-/// `turn_id` when admitting it; a received preview must never start a new turn.
+/// 绑定到接收回合的尽力而为预览。宿主在接纳时必须原子地校验 `turn_id`；
+/// 收到的预览绝不能启动新的回合。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoardNotification {
     pub recipient: ThreadId,
@@ -94,12 +103,14 @@ pub struct BoardNotification {
     pub post: PostPreview,
 }
 
+/// 错误响应体：错误码与消息。
 #[derive(Deserialize)]
 pub(crate) struct Failure {
     pub(crate) code: String,
     pub(crate) message: String,
 }
 
+/// 权限拒绝错误的附加详情：涉及的动作与资源。
 #[derive(Deserialize)]
 pub(crate) struct PermissionDeniedDetails {
     pub(crate) action: Option<String>,

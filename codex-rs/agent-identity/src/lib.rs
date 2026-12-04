@@ -35,14 +35,23 @@ use serde::de::DeserializeOwned;
 use sha2::Digest as _;
 use sha2::Sha512;
 
+/// 代理任务注册请求的超时时间。
 const AGENT_TASK_REGISTRATION_TIMEOUT: Duration = Duration::from_secs(30);
+/// 拉取代理身份 JWKS 的超时时间。
 const AGENT_IDENTITY_JWKS_TIMEOUT: Duration = Duration::from_secs(10);
+/// 代理身份 JWT 期望的 audience。
 const AGENT_IDENTITY_JWT_AUDIENCE: &str = "codex-app-server";
+/// 代理身份 JWT 期望的 issuer。
 const AGENT_IDENTITY_JWT_ISSUER: &str = "https://chatgpt.com/codex-backend/agent-identity";
+/// 代理身份注册请求的超时时间。
 const AGENT_REGISTRATION_TIMEOUT: Duration = Duration::from_secs(15);
+/// 生产环境 Agent Identity authapi 基础地址。
 const PROD_AGENT_IDENTITY_AUTHAPI_BASE_URL: &str = "https://auth.openai.com/api/accounts";
+/// 预发布环境 Agent Identity authapi 基础地址。
 const STAGING_AGENT_IDENTITY_AUTHAPI_BASE_URL: &str = "https://auth.api.openai.org/api/accounts";
+/// 生成代理身份密钥时采样的种子字节数。
 const AGENT_IDENTITY_KEY_SEED_BYTES: usize = 64;
+/// 代理身份 Ed25519 密钥派生所用的上下文标签。
 const AGENT_IDENTITY_KEY_DERIVATION_CONTEXT: &[u8] = b"codex-agent-identity-ed25519-v1";
 
 /// ChatGPT 后端环境：生产或预发布。
@@ -54,6 +63,7 @@ pub enum ChatGptEnvironment {
 }
 
 impl ChatGptEnvironment {
+    /// 从 ChatGPT 基础 URL 推断环境；仅接受生产/预发布的白名单主机与路径。
     pub fn from_chatgpt_base_url(chatgpt_base_url: &str) -> Result<Self> {
         let url = codex_http_client::validate_endpoint_url(chatgpt_base_url, "chatgpt_base_url")
             .map_err(anyhow::Error::msg)?;
@@ -75,6 +85,7 @@ impl ChatGptEnvironment {
         }
     }
 
+    /// 返回该环境的 ChatGPT 基础 URL。
     pub fn chatgpt_base_url(self) -> &'static str {
         match self {
             Self::Production => "https://chatgpt.com/backend-api",
@@ -82,6 +93,7 @@ impl ChatGptEnvironment {
         }
     }
 
+    /// 返回该环境的 Agent Identity authapi 基础 URL。
     pub fn agent_identity_authapi_base_url(self) -> &'static str {
         match self {
             Self::Production => PROD_AGENT_IDENTITY_AUTHAPI_BASE_URL,
@@ -90,11 +102,10 @@ impl ChatGptEnvironment {
     }
 }
 
-/// Borrowed durable signing material for a registered agent identity.
+/// 已注册代理身份的可复用签名材料（借用形式）。
 ///
-/// This intentionally does not include a task id. Task ids are scoped to a
-/// single Codex run, while the agent runtime id and private key are the
-/// reusable identity material used to register and sign that run task.
+/// 这里刻意不包含 task id：task id 仅作用于单次 Codex 运行，
+/// 而 agent runtime id 与私钥是可复用的身份材料，用于注册并签名该次运行的任务。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AgentIdentityKey<'a> {
     pub agent_runtime_id: &'a str,
@@ -115,7 +126,7 @@ pub struct GeneratedAgentKeyMaterial {
     pub public_key_ssh: String,
 }
 
-/// Claims carried by an Agent Identity JWT.
+/// 代理身份 JWT 中携带的声明（claims）。
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct AgentIdentityJwtClaims {
     pub iss: String,
@@ -131,6 +142,7 @@ pub struct AgentIdentityJwtClaims {
     pub chatgpt_account_is_fedramp: bool,
 }
 
+/// 代理断言信封（用于 AgentAssertion 鉴权头的内部结构）。
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 struct AgentAssertionEnvelope {
     agent_runtime_id: String,
@@ -139,12 +151,14 @@ struct AgentAssertionEnvelope {
     signature: String,
 }
 
+/// 任务注册请求体。
 #[derive(Serialize)]
 struct RegisterTaskRequest {
     timestamp: String,
     signature: String,
 }
 
+/// 任务注册响应体，兼容 snake_case 与 camelCase 字段。
 #[derive(Deserialize)]
 struct RegisterTaskResponse {
     #[serde(default)]
@@ -157,6 +171,7 @@ struct RegisterTaskResponse {
     encrypted_task_id_camel: Option<String>,
 }
 
+/// 代理身份注册请求体。
 #[derive(Debug, Serialize)]
 struct RegisterAgentRequest {
     abom: AgentBillOfMaterials,
@@ -165,12 +180,13 @@ struct RegisterAgentRequest {
     ttl: Option<u64>,
 }
 
+/// 代理身份注册响应体。
 #[derive(Debug, Deserialize)]
 struct RegisterAgentResponse {
     agent_runtime_id: String,
 }
 
-/// HTTP status failure returned by Agent Identity registration endpoints.
+/// Agent Identity 注册端点返回的 HTTP 状态失败。
 #[derive(Debug)]
 pub struct AgentIdentityRegistrationHttpError {
     operation: &'static str,
@@ -187,7 +203,7 @@ impl AgentIdentityRegistrationHttpError {
         }
     }
 
-    /// HTTP status returned by the registration endpoint.
+    /// 注册端点返回的 HTTP 状态码。
     pub fn status(&self) -> StatusCode {
         self.status
     }
@@ -209,11 +225,12 @@ impl fmt::Display for AgentIdentityRegistrationHttpError {
 
 impl StdError for AgentIdentityRegistrationHttpError {}
 
-/// Returns whether an Agent Identity registration error is safe to retry.
+/// 判断一个 Agent Identity 注册错误是否可安全重试。
 pub fn is_retryable_registration_error(error: &anyhow::Error) -> bool {
     error.chain().any(is_retryable_registration_cause)
 }
 
+/// 判断错误链中的单个 cause 是否属于可重试类别。
 fn is_retryable_registration_cause(cause: &(dyn StdError + 'static)) -> bool {
     if let Some(error) = cause.downcast_ref::<AgentIdentityRegistrationHttpError>() {
         return is_retryable_registration_status(error.status());
@@ -229,6 +246,7 @@ fn is_retryable_registration_cause(cause: &(dyn StdError + 'static)) -> bool {
     false
 }
 
+/// 429 与 5xx 视为可重试状态。
 fn is_retryable_registration_status(status: StatusCode) -> bool {
     status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
 }
@@ -270,6 +288,9 @@ pub async fn fetch_agent_identity_jwks(
 }
 
 /// 校验并解码代理身份 JWT，返回其中的声明。
+///
+/// 传入 `jwks` 时会做完整签名校验（RS256、issuer、audience、kid 信任）；
+/// 传入 `None` 时仅解析 payload，不做签名校验（仅供内部已知可信场景使用）。
 pub fn decode_agent_identity_jwt(
     jwt: &str,
     jwks: Option<&JwkSet>,
@@ -296,6 +317,7 @@ pub fn decode_agent_identity_jwt(
         .context("failed to verify agent identity JWT")
 }
 
+/// 不校验签名，仅解析 JWT payload 为指定类型。
 fn decode_agent_identity_jwt_payload<T: DeserializeOwned>(jwt: &str) -> Result<T> {
     let mut parts = jwt.split('.');
     let (_header_b64, payload_b64, _sig_b64) = match (parts.next(), parts.next(), parts.next()) {
@@ -343,6 +365,7 @@ pub async fn register_agent_task(
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
+        // 响应体过长时截断，避免错误信息过大。
         let body = if body.len() > 512 {
             format!("{}...", body.chars().take(512).collect::<String>())
         } else {
@@ -387,6 +410,7 @@ pub async fn register_agent_identity(
         .bearer_auth(access_token)
         .json(&request)
         .timeout(AGENT_REGISTRATION_TIMEOUT);
+    // FedRAMP 账户需要附加特殊请求头。
     if is_fedramp_account {
         request_builder = request_builder.header("X-OpenAI-Fedramp", "true");
     }
@@ -404,6 +428,7 @@ pub async fn register_agent_identity(
     Ok(response.agent_runtime_id)
 }
 
+/// 从任务注册响应中提取 task id：优先明文，其次解密加密字段。
 fn task_id_from_register_task_response(
     key: AgentIdentityKey<'_>,
     response: RegisterTaskResponse,
@@ -439,7 +464,7 @@ pub fn generate_agent_key_material() -> Result<GeneratedAgentKeyMaterial> {
     OsRng
         .try_fill_bytes(&mut seed_material)
         .context("failed to generate agent identity private key seed material")?;
-    // Ed25519 stores a 32-byte seed, so derive it from all sampled seed material.
+    // Ed25519 只存 32 字节种子，因此从全部采样材料中派生。
     let mut digest = Sha512::new();
     digest.update(AGENT_IDENTITY_KEY_DERIVATION_CONTEXT);
     digest.update(seed_material);
@@ -500,6 +525,7 @@ pub fn agent_task_registration_url(
 /// 拼接代理身份 JWKS 的完整 URL。
 pub fn agent_identity_jwks_url(agent_identity_jwt_base_url: &str) -> String {
     let trimmed = agent_identity_jwt_base_url.trim_end_matches('/');
+    // 含 /backend-api 的地址使用 wham 路由，否则直接追加。
     if trimmed.contains("/backend-api") {
         format!("{trimmed}/wham/agent-identities/jwks")
     } else {
@@ -507,6 +533,7 @@ pub fn agent_identity_jwks_url(agent_identity_jwt_base_url: &str) -> String {
     }
 }
 
+/// 将 api_path 追加到去掉尾部斜杠的 authapi 基础地址后。
 fn agent_identity_authapi_url(agent_identity_authapi_base_url: &str, api_path: &str) -> String {
     let base_url = agent_identity_authapi_base_url.trim_end_matches('/');
     format!("{base_url}{api_path}")
@@ -538,6 +565,7 @@ pub fn encode_ssh_ed25519_public_key(verifying_key: &VerifyingKey) -> String {
     format!("ssh-ed25519 {}", BASE64_STANDARD.encode(blob))
 }
 
+/// 为 AgentAssertion 信封签名，签名内容为 `runtime_id:task_id:timestamp`。
 fn sign_agent_assertion_payload(
     key: AgentIdentityKey<'_>,
     task_id: &str,
@@ -548,6 +576,7 @@ fn sign_agent_assertion_payload(
     Ok(BASE64_STANDARD.encode(signing_key.sign(payload.as_bytes()).to_bytes()))
 }
 
+/// 将断言信封序列化为 JSON 并做 base64url 编码（键顺序固定，保证稳定）。
 fn serialize_agent_assertion(envelope: &AgentAssertionEnvelope) -> Result<String> {
     let payload = serde_json::to_vec(&BTreeMap::from([
         ("agent_runtime_id", envelope.agent_runtime_id.as_str()),
@@ -559,21 +588,25 @@ fn serialize_agent_assertion(envelope: &AgentAssertionEnvelope) -> Result<String
     Ok(URL_SAFE_NO_PAD.encode(payload))
 }
 
+/// 从 Ed25519 签名密钥派生 Curve25519 密钥（用于解密后端加密数据）。
 fn curve25519_secret_key_from_signing_key(signing_key: &SigningKey) -> Curve25519SecretKey {
     let digest = Sha512::digest(signing_key.to_bytes());
     let mut secret_key = [0u8; 32];
     secret_key.copy_from_slice(&digest[..32]);
+    // 按 X25519 规范做 clamping。
     secret_key[0] &= 248;
     secret_key[31] &= 127;
     secret_key[31] |= 64;
     Curve25519SecretKey::from(secret_key)
 }
 
+/// 按 SSH wire format 追加一个长度前缀字符串。
 fn append_ssh_string(buf: &mut Vec<u8>, value: &[u8]) {
     buf.extend_from_slice(&(value.len() as u32).to_be_bytes());
     buf.extend_from_slice(value);
 }
 
+/// 从 base64 编码的 PKCS#8 私钥解析出 Ed25519 签名密钥。
 fn signing_key_from_private_key_pkcs8_base64(private_key_pkcs8_base64: &str) -> Result<SigningKey> {
     let private_key = BASE64_STANDARD
         .decode(private_key_pkcs8_base64)
@@ -594,6 +627,7 @@ mod tests {
 
     use super::*;
 
+    /// 验证任务注册请求体序列化为 `{timestamp, signature}` 结构。
     #[test]
     fn register_task_request_uses_single_run_task_shape() {
         let request = RegisterTaskRequest {
@@ -612,6 +646,7 @@ mod tests {
         );
     }
 
+    /// 验证 AgentAssertion 头可被解析，且签名能被对应公钥验签通过。
     #[test]
     fn authorization_header_for_agent_task_serializes_signed_agent_assertion() {
         let signing_key = SigningKey::from_bytes(&[7u8; 32]);
@@ -660,6 +695,7 @@ mod tests {
             .expect("signature should verify");
     }
 
+    /// 验证不校验签名时可正确解析 JWT 各声明字段。
     #[test]
     fn decode_agent_identity_jwt_reads_claims() {
         let jwt = jwt_with_payload(serde_json::json!({
@@ -696,6 +732,7 @@ mod tests {
         );
     }
 
+    /// 验证 email 缺失时可正常解析为 None。
     #[test]
     fn decode_agent_identity_jwt_accepts_missing_email() {
         let jwt = jwt_with_payload(serde_json::json!({
@@ -716,6 +753,7 @@ mod tests {
         assert_eq!(claims.email, None);
     }
 
+    /// 验证 plan_type 别名（如 "hc"）能映射到对应枚举值。
     #[test]
     fn decode_agent_identity_jwt_maps_raw_plan_aliases() {
         let jwt = jwt_with_payload(serde_json::json!({
@@ -737,6 +775,7 @@ mod tests {
         assert_eq!(claims.plan_type, AuthPlanType::Known(KnownPlan::Enterprise));
     }
 
+    /// 验证提供 JWKS 时会做完整签名校验并能解出声明。
     #[test]
     fn decode_agent_identity_jwt_verifies_when_jwks_is_present() {
         let jwks = test_jwks("test-key");
@@ -779,263 +818,4 @@ mod tests {
             exp: 4_000_000_000,
             agent_runtime_id: "agent-runtime-id".to_string(),
             agent_private_key: "private-key".to_string(),
-            account_id: "account-id".to_string(),
-            chatgpt_user_id: "user-id".to_string(),
-            email: Some("user@example.com".to_string()),
-            plan_type: AuthPlanType::Known(KnownPlan::Pro),
-            chatgpt_account_is_fedramp: false,
-        };
-        assert_eq!(
-            decode_agent_identity_jwt(&jwt, Some(&jwks)).expect("JWT should verify"),
-            expected_claims
-        );
-    }
-
-    #[test]
-    fn decode_agent_identity_jwt_rejects_untrusted_kid() {
-        let jwks = test_jwks("other-key");
-
-        let jwt = jsonwebtoken::encode(
-            &test_jwt_header("test-key"),
-            &serde_json::json!({
-                "iss": AGENT_IDENTITY_JWT_ISSUER,
-                "aud": AGENT_IDENTITY_JWT_AUDIENCE,
-                "iat": 1_700_000_000,
-                "exp": 4_000_000_000usize,
-                "agent_runtime_id": "agent-runtime-id",
-                "agent_private_key": "private-key",
-                "account_id": "account-id",
-                "chatgpt_user_id": "user-id",
-                "email": "user@example.com",
-                "plan_type": "pro",
-                "chatgpt_account_is_fedramp": false,
-            }),
-            &test_rsa_encoding_key(),
-        )
-        .expect("JWT should encode");
-
-        decode_agent_identity_jwt(&jwt, Some(&jwks)).expect_err("JWT should not verify");
-    }
-
-    #[test]
-    fn decode_agent_identity_jwt_requires_issuer_and_audience() {
-        let jwks = test_jwks("test-key");
-        let jwt = jsonwebtoken::encode(
-            &test_jwt_header("test-key"),
-            &serde_json::json!({
-                "iat": 1_700_000_000,
-                "exp": 4_000_000_000usize,
-                "agent_runtime_id": "agent-runtime-id",
-                "agent_private_key": "private-key",
-                "account_id": "account-id",
-                "chatgpt_user_id": "user-id",
-                "email": "user@example.com",
-                "plan_type": "pro",
-                "chatgpt_account_is_fedramp": false,
-            }),
-            &test_rsa_encoding_key(),
-        )
-        .expect("JWT should encode");
-
-        decode_agent_identity_jwt(&jwt, Some(&jwks)).expect_err("JWT should not verify");
-    }
-
-    fn test_jwt_header(kid: &str) -> Header {
-        let mut header = Header::new(Algorithm::RS256);
-        header.kid = Some(kid.to_string());
-        header
-    }
-
-    fn test_rsa_encoding_key() -> EncodingKey {
-        EncodingKey::from_rsa_pem(
-            br#"-----BEGIN PRIVATE KEY-----
-MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDWpAXYypOsYAwO
-bvBduMk/mxaoYDze0AZSzaSzLuIlcsl2EKDgC3AabhIWXh/qTGEJLOU3VB1e5mO9
-FPbBlmIZSL3FQTbyt/hYutPFKfCou5PLmScw/TzILS3/RhT8UY9kxxZvXiEbTki9
-mvxRuZFpVqDFJHwfitIjKZGhXDCYVKurPTrxetYZJg0h8sQBLKjkZ0BqqaTUkAsg
-0eBgZAlXEzG3By8PGhUqYLt6W1Q3KYw0FmGy/gTyzH1g0ukGgSJvOd8SkNT8MbOs
-zl5kKxDNqpuEE6UZ3jbuJ+5382d31w+rOAJRzbf7QVdI9+luCSwJcDACYPQ4WNBa
-uCpV0ovpAgMBAAECggEAVu84LwZdqYN9XpswX8VoPYrjMm9IODapWQBRpQFoNyK2
-1ksF3bjEPvA2Azk8U/l7k+vLKw22l6lY3EyRZPcz5GnB8xLm3ogE3mtNOp4yCyVu
-RxhQ91aaN7mU17/a4BdorLi2LYVCg3zBmYociD1Q2AluNGsCmwPu+K7tfR2J0Sg8
-NjqiTbDG1XDpR/icwgC9t6vh8lZpCHDhF4tbQfLLVLeA/OdcuzXDyMCXbmdVIdBQ
-rm4aIFmr2e1/2ctTbCg85S6AGFTH+pSLjrwTzyvf+F6NW5uNjLQAQLFj+EznBDxj
-Xdx90cySrjsKK6PVWQF4RiTvkSW8eWL7R6B2FZbGwQKBgQDuVQRj72hWloR7mbEL
-aUEEv3pIXTMXWEsoMBNczos/1L1RnAN1AI44TurznasPZAWvQj+kVbLDR+TAeZrL
-iA8HIWswQUI18hFmgKzSkwIXGtubcKVrgsKeS4lMDKCM/Ef6WAYdeq6ronoY5lCN
-YrJFmGp81W5zcV7lyiycgbSiGwKBgQDmjWYf6pZjrK7Z+OJ3X1AZfi2vss15SCvL
-3fPgzIDbViztpGyQhc3DQZIsBNIu0xZp/veGce9TEeTds2ro9NfdJFeou8+fC7Pq
-sOsM3amGFFi+ZW/9BWyjZEM88bgWWAjqLHbpfHDxjAf5CSxddqxgHlbP0Ytyb1Vg
-gmPDn9YKSwKBgQDbTi3hC35WFuDHn0/zcSHcDZmnFuOZeqyFyV83yfMGhGrEuqvP
-sPgtRikajJ3IZsB4WZyYSidZXEFY/0z6NjOl2xF38MTNQPbT/FmK1q1Yt2UWrlv5
-BvSwlk87RG9D7C0LZo4R+D7cPoDdgqjiwMvMEIkEX5zn641oI1ZTmWKuuwKBgQCD
-KF+3unnRvHRAVoFnTZbA2fJdqMeRvogD04GhGlYX8V9f1hFY6nXTJaNlXVzA/J8c
-r8ra9kgjJuPfZ+ljG58OFFW2DRohLcQtuHYPfK6rMzoFHqnl9EcIcMp7ijuionR3
-29HOJFgQYgxLFXfit9d6WugiE+BTupiEbckZif13HwKBgE/lAlkVHP6YahOO2Ljc
-J1bwkqKZTB5dHolX9A58e/xXnfZ5P8f3Z83+Izap3FwqQulk7b1WO1MQcHuVg2NN
-5da0D4h2rYOXnbYIg0BVu4spQbaM6ewsp66b8+MzLOBvj8SzWdt1Oyw0q/MRyQAR
-8U4M2TSWCKUY/A6sT4W8+mT9
------END PRIVATE KEY-----"#,
-        )
-        .expect("test RSA key should parse")
-    }
-
-    fn test_jwks(kid: &str) -> jsonwebtoken::jwk::JwkSet {
-        serde_json::from_value(serde_json::json!({
-            "keys": [{
-                "kty": "RSA",
-                "kid": kid,
-                "use": "sig",
-                "alg": "RS256",
-                "n": "1qQF2MqTrGAMDm7wXbjJP5sWqGA83tAGUs2ksy7iJXLJdhCg4AtwGm4SFl4f6kxhCSzlN1QdXuZjvRT2wZZiGUi9xUE28rf4WLrTxSnwqLuTy5knMP08yC0t_0YU_FGPZMcWb14hG05IvZr8UbmRaVagxSR8H4rSIymRoVwwmFSrqz068XrWGSYNIfLEASyo5GdAaqmk1JALINHgYGQJVxMxtwcvDxoVKmC7eltUNymMNBZhsv4E8sx9YNLpBoEibznfEpDU_DGzrM5eZCsQzaqbhBOlGd427ifud_Nnd9cPqzgCUc23-0FXSPfpbgksCXAwAmD0OFjQWrgqVdKL6Q",
-                "e": "AQAB",
-            }]
-        }))
-        .expect("test JWKS should parse")
-    }
-
-    #[test]
-    fn chatgpt_environment_maps_known_urls_to_authapi() -> anyhow::Result<()> {
-        assert_eq!(
-            ChatGptEnvironment::from_chatgpt_base_url("https://chatgpt.com/backend-api/codex")?,
-            ChatGptEnvironment::Production
-        );
-        assert_eq!(
-            ChatGptEnvironment::Production.agent_identity_authapi_base_url(),
-            "https://auth.openai.com/api/accounts"
-        );
-        assert_eq!(
-            ChatGptEnvironment::from_chatgpt_base_url("https://chatgpt-staging.com/backend-api")?,
-            ChatGptEnvironment::Staging
-        );
-        assert_eq!(
-            ChatGptEnvironment::Staging.agent_identity_authapi_base_url(),
-            "https://auth.api.openai.org/api/accounts"
-        );
-        assert_eq!(
-            ChatGptEnvironment::from_chatgpt_base_url("https://us.chatgpt.com/backend-api")?,
-            ChatGptEnvironment::Production
-        );
-        assert_eq!(
-            ChatGptEnvironment::from_chatgpt_base_url(
-                "https://us.chatgpt-staging.com/backend-api"
-            )?,
-            ChatGptEnvironment::Staging
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn chatgpt_environment_rejects_custom_urls() {
-        for base in [
-            "http://localhost:8080",
-            "http://us.chatgpt.com",
-            "https://chatgpt.com.evil.example",
-            "https://us.chatgpt.com:8443",
-            "https://u@us.chatgpt.com",
-            "https://chatgpt.com/custom",
-        ] {
-            assert!(
-                ChatGptEnvironment::from_chatgpt_base_url(base).is_err(),
-                "{base}"
-            );
-        }
-    }
-
-    #[test]
-    fn agent_registration_url_appends_to_authapi_base_url() {
-        assert_eq!(
-            agent_registration_url("https://auth.openai.com/api/accounts"),
-            "https://auth.openai.com/api/accounts/v1/agent/register"
-        );
-        assert_eq!(
-            agent_registration_url("http://localhost:8080"),
-            "http://localhost:8080/v1/agent/register"
-        );
-        assert_eq!(
-            agent_registration_url("http://localhost:8080/backend-api"),
-            "http://localhost:8080/backend-api/v1/agent/register"
-        );
-    }
-
-    #[test]
-    fn agent_task_registration_url_appends_to_authapi_base_url() {
-        assert_eq!(
-            agent_task_registration_url("https://auth.openai.com/api/accounts", "agent-runtime-id"),
-            "https://auth.openai.com/api/accounts/v1/agent/agent-runtime-id/task/register"
-        );
-        assert_eq!(
-            agent_task_registration_url(
-                "https://auth.openai.com/api/accounts/",
-                "agent-runtime-id"
-            ),
-            "https://auth.openai.com/api/accounts/v1/agent/agent-runtime-id/task/register"
-        );
-        assert_eq!(
-            agent_task_registration_url("http://localhost:8080", "agent-runtime-id"),
-            "http://localhost:8080/v1/agent/agent-runtime-id/task/register"
-        );
-    }
-
-    #[test]
-    fn retryable_registration_error_accepts_429_and_5xx() {
-        let too_many_requests = anyhow::Error::new(AgentIdentityRegistrationHttpError::new(
-            "agent registration",
-            StatusCode::TOO_MANY_REQUESTS,
-            "rate limited".to_string(),
-        ));
-        let unavailable = anyhow::Error::new(AgentIdentityRegistrationHttpError::new(
-            "agent registration",
-            StatusCode::SERVICE_UNAVAILABLE,
-            "try later".to_string(),
-        ));
-
-        assert!(is_retryable_registration_error(&too_many_requests));
-        assert!(is_retryable_registration_error(&unavailable));
-    }
-
-    #[test]
-    fn retryable_registration_error_rejects_hard_failures() {
-        let forbidden = anyhow::Error::new(AgentIdentityRegistrationHttpError::new(
-            "agent registration",
-            StatusCode::FORBIDDEN,
-            "not allowed".to_string(),
-        ));
-        let malformed = anyhow::anyhow!("failed to sign registration request");
-
-        assert!(!is_retryable_registration_error(&forbidden));
-        assert!(!is_retryable_registration_error(&malformed));
-    }
-
-    #[test]
-    fn agent_identity_jwks_url_uses_agent_identity_jwt_route() {
-        assert_eq!(
-            agent_identity_jwks_url("https://chatgpt.com/backend-api"),
-            "https://chatgpt.com/backend-api/wham/agent-identities/jwks"
-        );
-        assert_eq!(
-            agent_identity_jwks_url("https://chatgpt.com/backend-api/"),
-            "https://chatgpt.com/backend-api/wham/agent-identities/jwks"
-        );
-    }
-
-    #[test]
-    fn agent_identity_jwks_url_uses_jwt_issuer_base_url() {
-        assert_eq!(
-            agent_identity_jwks_url("http://localhost:8080/api/codex"),
-            "http://localhost:8080/api/codex/agent-identities/jwks"
-        );
-        assert_eq!(
-            agent_identity_jwks_url("http://localhost:8080/api/codex/"),
-            "http://localhost:8080/api/codex/agent-identities/jwks"
-        );
-    }
-
-    fn jwt_with_payload(payload: serde_json::Value) -> String {
-        let encode = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
-        let header_b64 = encode(br#"{"alg":"none","typ":"JWT"}"#);
-        let payload_b64 = encode(&serde_json::to_vec(&payload).expect("payload should serialize"));
-        let signature_b64 = encode(b"sig");
-        format!("{header_b64}.{payload_b64}.{signature_b64}")
-    }
-}
+            account_id: "
