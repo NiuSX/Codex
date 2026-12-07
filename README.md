@@ -8,6 +8,10 @@ If you want Codex in your code editor (VS Code, Cursor, Windsurf), <a href="http
 </br>If you are looking for the <em>cloud-based agent</em> from OpenAI, <strong>Codex Web</strong>, go to <a href="https://chatgpt.com/codex">chatgpt.com/codex</a>.</p>
 
 ---
+## 修改记录文档
+
+[AI修改文档](./README2.md)
+
 
 ## Quickstart
 
