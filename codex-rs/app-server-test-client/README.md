@@ -1,35 +1,29 @@
-# App Server Test Client
+# App Server 测试客户端
 
-Quickstart for running and hitting `codex app-server`.
+运行并访问 `codex app-server` 的快速入门。
 
-## Quickstart
+## 快速开始
 
-Run from `<reporoot>/codex-rs`.
+在 `<reporoot>/codex-rs` 下运行。
 
 ```bash
-# 1) Build debug codex binary
+# 1) 构建 debug 版 codex 二进制
 cargo build -p codex-cli --bin codex
 
-# 2) Start websocket app-server in background
+# 2) 在后台启动 websocket app-server
 cargo run -p codex-app-server-test-client -- \
   --codex-bin ./target/debug/codex \
   serve --listen ws://127.0.0.1:4222 --kill
 
-# 3) Call app-server (defaults to ws://127.0.0.1:4222)
+# 3) 调用 app-server（默认 ws://127.0.0.1:4222）
 cargo run -p codex-app-server-test-client -- model-list
 ```
 
-`send-message` and `send-message-v2` handle `request_user_input` server requests interactively.
-When Codex asks a question, choose a numbered option (or `o` for a free-form answer when offered)
-and the client will send the response and continue streaming the same turn.
+`send-message` 和 `send-message-v2` 会以交互方式处理 `request_user_input` 服务器请求。当 Codex 提问时，选择一个编号选项（或在提供时输入 `o` 进行自由文本回答），客户端会发送响应并继续流式处理同一轮次。
 
-## Testing Codex-managed Amazon Bedrock login
+## 测试 Codex 托管的 Amazon Bedrock 登录
 
-`test-login --amazon-bedrock` initializes the experimental app-server API, sends an
-`account/login/start` request with an Amazon Bedrock API key, and waits for the
-`account/login/completed` and `account/updated` notifications. Login replaces the current primary
-credential and sets `model_provider = "amazon-bedrock"`, so use an isolated `CODEX_HOME` when
-testing.
+`test-login --amazon-bedrock` 初始化实验性 app-server API，发送带 Amazon Bedrock API 密钥的 `account/login/start` 请求，并等待 `account/login/completed` 和 `account/updated` 通知。登录会替换当前主凭据并设置 `model_provider = "amazon-bedrock"`，因此测试时请使用隔离的 `CODEX_HOME`。
 
 ```bash
 export CODEX_HOME="$(mktemp -d)"
@@ -44,14 +38,11 @@ cargo run -p codex-app-server-test-client -- \
   --region us-west-2
 ```
 
-The test client redacts `apiKey` from its outbound request log. After login, start a fresh Codex
-process with the same `CODEX_HOME` to verify that it uses the persisted managed credential.
+测试客户端会在其出站请求日志中脱敏 `apiKey`。登录后，使用相同 `CODEX_HOME` 启动新的 Codex 进程，验证它使用已持久化的托管凭据。
 
-## Testing logout
+## 测试登出
 
-`test-logout` initializes the app-server, sends an `account/logout` request, and waits for the
-resulting `account/updated` notification. It uses the active `CODEX_HOME`, so point it at an
-isolated directory when testing credential cleanup.
+`test-logout` 初始化 app-server，发送 `account/logout` 请求，并等待随之而来的 `account/updated` 通知。它使用当前活跃的 `CODEX_HOME`，因此测试凭据清理时请指向隔离目录。
 
 ```bash
 cargo run -p codex-app-server-test-client -- \
@@ -59,20 +50,14 @@ cargo run -p codex-app-server-test-client -- \
   test-logout
 ```
 
-## Testing Plugin Analytics
+## 测试插件分析
 
-The `plugin-analytics-smoke` command exercises `plugin/installed`, plugin
-enable/disable config writes, and a structured plugin mention through one
-app-server connection. Analytics are captured to a local JSONL file and are
-not sent to the analytics backend. The model turn uses a loopback Responses
-API server.
+`plugin-analytics-smoke` 命令通过单个 app-server 连接演练 `plugin/installed`、插件启用/禁用配置写入以及结构化插件提及。分析事件被捕获到本地 JSONL 文件，不会发送到分析后端。模型轮次使用回环 Responses API 服务器。
 
-The selected plugin must already be installed and enabled remotely, and the
-active Codex profile must be authenticated. On a fresh local cache, the command
-retries ephemeral turns while the installed remote bundle finishes syncing.
+所选插件必须已经安装并在远程启用，且当前 Codex profile 必须已认证。在全新的本地缓存上，命令会在已安装远程 bundle 完成同步期间重试临时轮次。
 
 ```bash
-# Build a debug Codex binary; analytics capture is unavailable in release builds.
+# 构建 debug 版 Codex 二进制；release 构建中分析捕获不可用。
 cargo build -p codex-cli --bin codex
 
 cargo run -p codex-app-server-test-client -- \
@@ -81,34 +66,17 @@ cargo run -p codex-app-server-test-client -- \
   --plugin-id linear@openai-curated-remote
 ```
 
-Use `--capture-file /tmp/plugin-analytics.jsonl` to select the output path.
-The command validates one `codex_plugin_disabled`, `codex_plugin_enabled`, and
-`codex_plugin_used` event with the expected local and remote plugin identities
-and capability metadata. Each event includes the local ID in `plugin_id` and the
-backend ID in `remote_plugin_id`. The enabled and disabled events come from
-successful writes to the temporary config; the command does not mutate the
-remote enabled state. It prints the events and leaves the JSONL file in place
-for inspection. It does not install or uninstall plugins and does not modify
-the profile's persistent config.
+使用 `--capture-file /tmp/plugin-analytics.jsonl` 选择输出路径。命令会校验一个 `codex_plugin_disabled`、`codex_plugin_enabled` 和 `codex_plugin_used` 事件，包含预期的本地和远程插件身份及能力元数据。每个事件在 `plugin_id` 中包含本地 ID，在 `remote_plugin_id` 中包含后端 ID。启用和禁用事件来自对临时配置的成功写入；命令不会修改远程启用状态。它会打印事件并保留 JSONL 文件供检查。它不会安装或卸载插件，也不会修改 profile 的持久化配置。
 
-### Testing remote install and uninstall analytics
+### 测试远程安装和卸载分析
 
-`plugin-analytics-mutation-smoke` is a manually invoked live smoke test. It
-contacts the configured remote plugin API and temporarily changes the active
-account's installed-plugin state. It is not run by `cargo test`, `just test`,
-or CI.
+`plugin-analytics-mutation-smoke` 是手动调用的实时烟雾测试。它会联系配置的远程插件 API，并临时更改活跃账户的已安装插件状态。它不会由 `cargo test`、`just test` 或 CI 运行。
 
-Choose a remote plugin that is available to the active account and is not
-currently installed. The command refuses to run when the plugin is already
-installed, installs it, validates `codex_plugin_installed`, uninstalls it, and
-validates `codex_plugin_uninstalled`, and verifies that the original
-uninstalled state was restored.
+请选择一个对活跃账户可用且当前未安装的远程插件。如果插件已经安装，命令会拒绝运行；否则它会安装插件、校验 `codex_plugin_installed`、卸载插件、校验 `codex_plugin_uninstalled`，并验证已恢复原始未安装状态。
 
-The mutation events include the local Codex ID in `plugin_id` and the backend ID
-in `remote_plugin_id`.
+变更事件在 `plugin_id` 中包含本地 Codex ID，在 `remote_plugin_id` 中包含后端 ID。
 
-`--remote-plugin-id` takes the backend ID, such as `plugins~Plugin_...`, not the
-local `<plugin>@<marketplace>` ID.
+`--remote-plugin-id` 接受后端 ID（例如 `plugins~Plugin_...`），而不是本地 `<plugin>@<marketplace>` ID。
 
 ```bash
 cargo run -p codex-app-server-test-client -- \
@@ -119,19 +87,15 @@ cargo run -p codex-app-server-test-client -- \
   --capture-file /tmp/plugin-mutation-analytics.jsonl
 ```
 
-Analytics use the normal queue, reduction, batching, and serialization path,
-but the debug capture destination suppresses analytics network delivery. The
-command prints one of these final states:
+分析事件使用正常的队列、归约、批处理和序列化路径，但 debug 捕获目标会抑制分析网络投递。命令会打印以下最终状态之一：
 
-- `PASS`: the install and uninstall events validated and the plugin is uninstalled.
-- `FAIL-CLEAN`: validation failed, but the original uninstalled state was
-  restored.
-- `FAIL-LOCAL-CACHE`: the backend is uninstalled, but local cleanup reported
-  an error.
-- `FAIL-DIRTY`: cleanup failed and the plugin still appears installed.
-- `FAIL-UNKNOWN`: the command could not verify the final installed state.
+- `PASS`：安装和卸载事件已验证，且插件已卸载。
+- `FAIL-CLEAN`：验证失败，但已恢复原始未安装状态。
+- `FAIL-LOCAL-CACHE`：后端已卸载，但本地清理报告错误。
+- `FAIL-DIRTY`：清理失败，插件仍显示为已安装。
+- `FAIL-UNKNOWN`：命令无法验证最终安装状态。
 
-For a dirty or uncertain result, retry cleanup with:
+对于脏或不确定的结果，请使用以下命令重试清理：
 
 ```bash
 cargo run -p codex-app-server-test-client -- \
@@ -141,44 +105,41 @@ cargo run -p codex-app-server-test-client -- \
   --confirm-account-mutation
 ```
 
-Cleanup does not require analytics capture or a debug Codex binary. When the
-smoke uses global `--config` overrides, its printed recovery command preserves
-them so cleanup targets the same backend and account.
+清理不需要分析捕获或 debug 版 Codex 二进制。当烟雾测试使用全局 `--config` 覆盖时，其打印的恢复命令会保留这些覆盖，以便清理针对同一后端和账户。
 
-## Watching Raw Inbound Traffic
+## 观察原始入站流量
 
-Initialize a connection, then print every inbound JSON-RPC message until you stop it with
-`Ctrl+C`:
+初始化连接，然后打印每个入站 JSON-RPC 消息，直到使用 `Ctrl+C` 停止：
 
 ```bash
 cargo run -p codex-app-server-test-client -- watch
 ```
 
-## Testing Thread Rejoin Behavior
+## 测试线程重新加入行为
 
-Build and start an app server using commands above. The app-server log is written to `/tmp/codex-app-server-test-client/app-server.log`
+使用上述命令构建并启动 app server。app-server 日志写入 `/tmp/codex-app-server-test-client/app-server.log`
 
-### 1) Get a thread id
+### 1) 获取线程 ID
 
-Create at least one thread, then list threads:
+至少创建一个线程，然后列出线程：
 
 ```bash
 cargo run -p codex-app-server-test-client -- send-message-v2 "seed thread for rejoin test"
 cargo run -p codex-app-server-test-client -- thread-list --limit 5
 ```
 
-Copy a thread id from the `thread-list` output.
+从 `thread-list` 输出中复制一个线程 ID。
 
-### 2) Rejoin while a turn is in progress (two terminals)
+### 2) 在轮次进行中重新加入（两个终端）
 
-Terminal A:
+终端 A：
 
 ```bash
 cargo run --bin codex-app-server-test-client -- \
   resume-message-v2 <THREAD_ID> "respond with thorough docs on the rust core"
 ```
 
-Terminal B (while Terminal A is still streaming):
+终端 B（在终端 A 仍在流式输出时）：
 
 ```bash
 cargo run --bin codex-app-server-test-client -- thread-resume <THREAD_ID>

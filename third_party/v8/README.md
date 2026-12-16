@@ -1,86 +1,57 @@
-# `rusty_v8` Consumer Artifacts
+# `rusty_v8` 消费方产物
 
-This directory wires the `v8` crate to exact-version Bazel inputs. Bazel
-consumers build V8 archives from source and generate matching Rust bindings on
-Darwin, GNU/musl Linux, and Windows MSVC/GNU. `MODULE.bazel` wires
-`RUSTY_V8_ARCHIVE` and `RUSTY_V8_SRC_BINDING_PATH` to the `@v8_targets` copy of
-these consumer-facing selectors:
+本目录将 `v8` crate 接入精确版本的 Bazel 输入。Bazel 消费方在 Darwin、GNU/musl Linux 和 Windows MSVC/GNU 上从源码构建 V8 归档并生成匹配的 Rust 绑定。`MODULE.bazel` 将 `RUSTY_V8_ARCHIVE` 和 `RUSTY_V8_SRC_BINDING_PATH` 连接到 `@v8_targets` 中这些面向消费方的选择器副本：
 
 - `//third_party/v8:rusty_v8_archive_for_target`
 - `//third_party/v8:rusty_v8_binding_for_target`
 
-The Bazel `v8` crate and its native source targets enable V8's in-process
-sandbox and pointer compression.
+Bazel `v8` crate 及其原生源码目标启用 V8 的进程内沙箱和指针压缩。
 
-Local Cargo builds still use upstream prebuilt `rusty_v8` archives by default.
-Selected Cargo CI, release, and package builds override
-`RUSTY_V8_ARCHIVE`/`RUSTY_V8_SRC_BINDING_PATH` with Codex release assets.
+本地 Cargo 构建仍默认使用上游预编译的 `rusty_v8` 归档。选定的 Cargo CI、release 和包构建会用 Codex 发布资产覆盖 `RUSTY_V8_ARCHIVE`/`RUSTY_V8_SRC_BINDING_PATH`。
 
-Source targets enforce the workspace runtime and sandbox/pointer-compression
-ABI. Release-pair targets enforce either the legacy or sandbox ABI plus
-Chromium's pinned runtime. Target CPU follows the named artifact. These V8
-settings are internal; callers do not pass separate V8 feature or libc++ flags.
+源码目标强制采用工作区运行时和沙箱/指针压缩 ABI。release-pair 目标强制采用旧版或沙箱 ABI 以及 Chromium 固定版本的运行时。目标 CPU 跟随指定的产物。这些 V8 设置属于内部细节；调用方无需传入单独的 V8 feature 或 libc++ 标志。
 
-Current pinned versions:
+当前固定版本：
 
-- Rust crate: `v8 = =152.2.0`
-- Embedded upstream V8 source for Bazel builds: `15.2.124.1`
+- Rust crate：`v8 = =152.2.0`
+- Bazel 构建嵌入的上游 V8 源码：`15.2.124.1`
 
-## Updating to a new `v8` release
+## 升级到新的 `v8` 发布版本
 
-Use this as the maintainer flow for a version bump:
+以下是维护者进行版本升级的流程：
 
-1. Bump the `v8` crate version and refresh `codex-rs/Cargo.lock`.
-2. Update the Bazel versioned inputs in `MODULE.bazel` and the source pins
-   in `third_party/v8/dependencies.bzl` and `abseil_repository.bzl` using
-   [the source dependency update procedure](#updating-source-dependencies).
-   Verify the imported source groups by querying the source archive and generating Torque
-   and snapshots for each supported platform. If V8 changes its BUILD section
-   layout, the importer fails instead of silently using an old inventory;
-   update that boundary and review its fixed feature and CPU selections.
-   Then refresh the matching checksum manifest and generated checksums below.
-3. Publish a release-candidate PR and validate that `v8-canary` passes.
-4. If the canary is green, publish the release tag and release build.
-5. Independently verify the published Codex-built checksum manifests and record
-   their SHA-256 digests in
-   `third_party/v8/rusty_v8_<version>_release_manifests.sha256`.
-6. Once the release build completes, rerun the build on the candidate branch
-   and verify that the final artifact builds and tests pass.
+1. 升级 `v8` crate 版本并刷新 `codex-rs/Cargo.lock`。
+2. 使用[源码依赖更新流程](#updating-source-dependencies)更新 `MODULE.bazel` 中的 Bazel 版本化输入，以及 `third_party/v8/dependencies.bzl` 和 `abseil_repository.bzl` 中的源码固定项。通过查询源码归档并为每个受支持平台生成 Torque 和快照来验证导入的源码分组。如果 V8 更改了其 BUILD 节布局，导入器会失败，而不会静默使用旧清单；请更新该边界并审查其固定的特性和 CPU 选择。然后刷新下面匹配的校验和 manifest 及生成的校验和。
+3. 发布 release-candidate PR，并验证 `v8-canary` 通过。
+4. 如果 canary 通过，发布 release tag 并执行 release 构建。
+5. 独立验证已发布的 Codex 构建校验和 manifest，并将其 SHA-256 摘要记录到 `third_party/v8/rusty_v8_<version>_release_manifests.sha256`。
+6. release 构建完成后，在 candidate 分支上重新运行构建，验证最终产物能够构建并通过测试。
 
-When changing the prebuilt `rusty_v8` `http_file` inputs, keep the
-checked-in checksum manifest and `MODULE.bazel` in sync:
+更改预编译 `rusty_v8` `http_file` 输入时，请保持提交的校验和 manifest 与 `MODULE.bazel` 同步：
 
 ```bash
 python3 .github/scripts/rusty_v8_bazel.py update-module-bazel
 python3 .github/scripts/rusty_v8_bazel.py check-module-bazel
 ```
 
-For all eight published pairs, verify each published
-`rusty_v8_ptrcomp_sandbox_release_<target>.sha256` against the committed
-`rusty_v8_<version>_release_manifests.sha256` first. Copy the verified archive
-and binding checksums into `rusty_v8_<version>.sha256`, then run these
-commands. They validate every matching `http_file` entry, and CI blocks
-checksum drift.
+对于全部八组已发布配对，请先将每个已发布的 `rusty_v8_ptrcomp_sandbox_release_<target>.sha256` 与已提交的 `rusty_v8_<version>_release_manifests.sha256` 对照验证。将验证后的归档和绑定校验和复制到 `rusty_v8_<version>.sha256`，然后运行以下命令。它们会校验每个匹配的 `http_file` 条目，CI 会阻止校验和漂移。
 
-Published release assets are expected at the tag:
+已发布 release 资产预期位于以下 tag：
 
 - `rusty-v8-v<crate_version>`
 
-with these raw asset names:
+对应的原始资产名称为：
 
 - `librusty_v8_release_<target>.a.gz`
 - `src_binding_release_<target>.rs`
 
-During the sandbox rollout, sandbox-enabled assets are published alongside those
-current assets on the same tag, with the Rust crate's sandbox feature suffix in
-their raw names:
+在沙箱 rollout 期间，启用沙箱的资产会与上述当前资产一起发布在同一 tag 上，其原始名称带有 Rust crate 的沙箱特性后缀：
 
 - `librusty_v8_ptrcomp_sandbox_release_<target>.a.gz`
-- `rusty_v8_ptrcomp_sandbox_release_<target>.lib.gz` on Windows MSVC
+- Windows MSVC 上的 `rusty_v8_ptrcomp_sandbox_release_<target>.lib.gz`
 - `src_binding_ptrcomp_sandbox_release_<target>.rs`
 
-The dedicated publishing workflow is `.github/workflows/rusty-v8-release.yml`.
-Tagged runs build release artifacts from the Bazel graph itself:
+专用的发布工作流是 `.github/workflows/rusty-v8-release.yml`。带 tag 的运行会直接从 Bazel 依赖图构建 release 产物：
 
 - `//third_party/v8:rusty_v8_release_pair_x86_64_apple_darwin`
 - `//third_party/v8:rusty_v8_release_pair_aarch64_apple_darwin`
@@ -89,7 +60,7 @@ Tagged runs build release artifacts from the Bazel graph itself:
 - `//third_party/v8:rusty_v8_release_pair_x86_64_unknown_linux_musl`
 - `//third_party/v8:rusty_v8_release_pair_aarch64_unknown_linux_musl`
 
-The same run also builds the matching sandbox pair targets:
+同一次运行还会构建匹配的沙箱配对目标：
 
 - `//third_party/v8:rusty_v8_sandbox_release_pair_x86_64_apple_darwin`
 - `//third_party/v8:rusty_v8_sandbox_release_pair_aarch64_apple_darwin`
@@ -98,149 +69,52 @@ The same run also builds the matching sandbox pair targets:
 - `//third_party/v8:rusty_v8_sandbox_release_pair_x86_64_unknown_linux_musl`
 - `//third_party/v8:rusty_v8_sandbox_release_pair_aarch64_unknown_linux_musl`
 
-The workflow also builds sandbox-enabled
-`x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` archive/binding pairs
-from upstream `rusty_v8` source. Those ABI-specific outputs cannot be produced
-by Codex's Bazel Windows GNU toolchain.
+该工作流还会从上游 `rusty_v8` 源码构建启用沙箱的 `x86_64-pc-windows-msvc` 和 `aarch64-pc-windows-msvc` 归档/绑定对。这些特定 ABI 的输出无法由 Codex 的 Bazel Windows GNU 工具链生成。
 
-The Bazel graph pins the same libc++, libc++abi, and llvm-libc source revisions
-used by `rusty_v8 v152.2.0`. The named release and sandbox-release pair targets
-select those headers and fold the matching runtime objects into the final static
-archive so consumers can link it with the `v8` crate's default
-`use_custom_libcxx` feature. The profile keeps the object files and the bundled
-runtime on Chromium's `std::__Cr` ABI namespace instead of mixing those objects
-with the toolchain libc++ default namespace. Selected Cargo release and package
-builds use these published archives. The explicit Bazel prebuilt archive targets
-remain available; on Linux, they decompress to a private output and weaken
-the ten shared `std::logic_error` and `std::runtime_error` constructors and
-assignment entry points listed in `gnu_libcxx_shared_exception_symbols.txt`.
-libc++ keeps these exception functions in `std::` across inline ABI namespaces;
-the toolchain's definitions then take precedence if both runtimes are linked.
-Constructors accepting Chromium's `std::__Cr::string` remain strong in the V8
-archive. The verified input and the producer's archive are never mutated.
-This depends on libc++'s shared exception-object ABI; updates to either libc++
-revision must keep the native GNU link/runtime checks passing. The Bazel pair
-targets above point directly to source targets so a new release or canary never
-depends on an older published copy.
+Bazel 依赖图固定了 `rusty_v8 v152.2.0` 使用的相同 libc++、libc++abi 和 llvm-libc 源码修订版本。命名的 release 和 sandbox-release 配对目标会选择这些头文件，并将匹配的运行时对象合并进最终静态归档，使消费方能够使用 `v8` crate 默认的 `use_custom_libcxx` 特性进行链接。该 profile 将对象文件和捆绑运行时保持在 Chromium 的 `std::__Cr` ABI 命名空间中，而不是将这些对象与工具链 libc++ 的默认命名空间混合。选定的 Cargo release 和包构建使用这些已发布归档。显式 Bazel 预编译归档目标仍可用；在 Linux 上，它们解压到私有输出，并弱化 `gnu_libcxx_shared_exception_symbols.txt` 中列出的十个共享 `std::logic_error` 和 `std::runtime_error` 构造函数与赋值入口点。libc++ 在跨内联 ABI 命名空间时将异常函数保留在 `std::` 中；如果两个运行时都被链接，工具链的定义将优先。接受 Chromium 的 `std::__Cr::string` 的构造函数在 V8 归档中保持强符号。已验证的输入和生产者归档从不被修改。这依赖于 libc++ 的共享异常对象 ABI；任一 libc++ 修订版本的更新都必须保持原生 GNU 链接/运行时检查通过。上述 Bazel 配对目标直接指向源码目标，因此新的 release 或 canary 绝不依赖较旧的已发布副本。
 
-Windows x64 and ARM64 sandbox archives and matching Rust bindings use the
-selected hermetic `@llvm` clang-cl toolchain and its declared Microsoft SDK:
-`//third_party/v8:v8_152_2_0_x86_64_pc_windows_msvc_bazel` and
-`//third_party/v8:v8_152_2_0_aarch64_pc_windows_msvc_bazel`.
-The producer selectors `//third_party/v8:rusty_v8_native_windows_archive_for_target`
-and `//third_party/v8:rusty_v8_native_windows_binding_for_target` select source
-outputs directly. Both use the same sandbox, pointer compression, target CPU,
-and Chromium libc++ profile. The bindings use V8's compiled headers and defines
-so their sizes follow the archive, including CppGC members.
+Windows x64 和 ARM64 沙箱归档及匹配的 Rust 绑定使用选定的封闭 `@llvm` clang-cl 工具链及其声明的 Microsoft SDK：`//third_party/v8:v8_152_2_0_x86_64_pc_windows_msvc_bazel` 和 `//third_party/v8:v8_152_2_0_aarch64_pc_windows_msvc_bazel`。生产者选择器 `//third_party/v8:rusty_v8_native_windows_archive_for_target` 和 `//third_party/v8:rusty_v8_native_windows_binding_for_target` 直接选择源码输出。两者使用相同的沙箱、指针压缩、目标 CPU 和 Chromium libc++ profile。绑定使用 V8 编译后的头文件和宏定义，使其大小与归档一致，包括 CppGC 成员。
 
-The Windows distribution archive uses the published MSVC wide-stdio mode
-(`_CRT_STDIO_ISO_WIDE_SPECIFIERS=0`) for V8, Chromium libc++ and their native
-dependencies. Native Windows CI checks the COFF directives and links and runs a
-stock MSVC C++ consumer that includes `<cstdio>` and calls
-`v8__V8__IsSandboxEnabled()` on both x64 and ARM64. Cargo runs the V8 runtime
-tests against that staged archive and its generated bindings.
+Windows 分发包对 V8、Chromium libc++ 及其原生依赖使用已发布的 MSVC 宽字符 stdio 模式（`_CRT_STDIO_ISO_WIDE_SPECIFIERS=0`）。原生 Windows CI 会检查 COFF 指令和链接，并在 x64 和 ARM64 上运行一个标准 MSVC C++ 消费方，包含 `<cstdio>` 并调用 `v8__V8__IsSandboxEnabled()`。Cargo 会对该暂存归档及其生成的绑定运行 V8 运行时测试。
 
-In-tree Bazel consumers link a separate source-built archive with the hermetic
-toolchain's ISO stdio mode (`1`) and matching bindings. Both pairs use the
-same V8 source, sandbox configuration and pinned Chromium libc++.
+树内 Bazel 消费方链接另一个从源码构建的归档，使用封闭工具链的 ISO stdio 模式（`1`）和匹配的绑定。两对都使用相同的 V8 源码、沙箱配置和固定的 Chromium libc++。
 
-Binding generation uses the published hermeticbuild bindgen v0.0.4
-executables through the standard rules_rs toolchain. Their embedded LLVM
-23.1.2 libclang matches the selected LLVM resource headers; Codex does not
-build bindgen or libclang from source.
+绑定生成通过标准 rules_rs 工具链使用已发布的封闭 hermeticbuild bindgen v0.0.4 可执行文件。其内嵌的 LLVM 23.1.2 libclang 与选定的 LLVM 资源头匹配；Codex 不从源码构建 bindgen 或 libclang。
 
-Binding generation reuses `V8_COPTS`, including native `/std:c++20` on MSVC.
-The clang-cl bindgen action passes toolchain and caller arguments through in CL
-driver mode instead of translating their header-search or warning semantics.
+绑定生成复用 `V8_COPTS`，包括 MSVC 上的原生 `/std:c++20`。clang-cl bindgen action 在 CL driver 模式下透传工具链和调用方参数，而不翻译其头文件搜索或警告语义。
 
-The owned engine policy preserves the GN MSVC defaults for GC-managed microtask
-queues, random Wasm module generation, disabled imminent-deprecation warnings,
-and external TypedArray backing stores. Other source targets retain the published
-Unix policy, including a 64-byte inline TypedArray threshold. Generated Rust
-bindings use that same threshold; never pair a native 64-byte threshold with
-GN's size-zero binding constant. These are fixed platform choices, not additional
-developer build switches.
+自有的引擎策略保留 GN MSVC 对 GC 管理微任务队列、随机 Wasm 模块生成、禁用即将弃用警告以及外部 TypedArray 后备存储的默认设置。其他源码目标保留已发布的 Unix 策略，包括 64 字节内联 TypedArray 阈值。生成的 Rust 绑定使用相同阈值；切勿将原生 64 字节阈值与 GN 的零大小绑定常量配对。这些是固定的平台选择，而不是额外的开发者构建开关。
 
-Private libc++ profiles set `@llvm//config:nostdincxx` and explicitly supply
-Chromium's pinned libc++ headers and archive. The Windows MSVC profile also
-sets `@llvm//config:nostdlibxx`. These settings are target-scoped: unrelated execution
-tools retain their default C++ runtime. V8's own generator binaries explicitly
-reapply the private-runtime policy after the execution transition. Neither flag
-suppresses C headers, the SDK, CRT, compiler-rt, or the independent unwinder.
+私有 libc++ profile 设置 `@llvm//config:nostdincxx`，并显式提供 Chromium 固定的 libc++ 头文件和归档。Windows MSVC profile 还设置 `@llvm//config:nostdlibxx`。这些设置仅作用于目标：无关的执行工具保留其默认 C++ 运行时。V8 自己的生成器二进制会在执行转换后显式重新应用私有运行时策略。这两个标志都不会抑制 C 头文件、SDK、CRT、compiler-rt 或独立 unwinder。
 
-The native Windows V8 workflow owns the approved Linux execution environment
-for these cross-build targets and builds them with the static CRT.
+原生 Windows V8 工作流拥有这些交叉构建目标所需的经批准 Linux 执行环境，并使用静态 CRT 构建它们。
 
-Torque and other ordinary generators execute on Linux. The MSVC snapshot
-generator is a Windows payload compiled with the same `@llvm` toolchain.
-`rules_wine` selects direct execution on Windows or its pinned Wine runtime on
-Linux. Linux ARM64 workers use the runtime's bundled FEX to run the x64 generator;
-both x64 and ARM64 targets use the existing `//:rbe` platform. This keeps V8's
-Windows-host unwind writer enabled, including generated `.pdata`/`.xdata`.
-Select `@llvm//platforms:windows_aarch64_msvc` for an ARM64 build.
+Torque 和其他普通生成器在 Linux 上执行。MSVC 快照生成器是用相同 `@llvm` 工具链编译的 Windows 载荷。`rules_wine` 选择在 Windows 上直接执行，或在 Linux 上通过其固定版本的 Wine 运行时执行。Linux ARM64 worker 使用运行时自带的 FEX 运行 x64 生成器；x64 和 ARM64 目标都使用现有的 `//:rbe` 平台。这保持了 V8 的 Windows 宿主 unwind 写入器启用，包括生成的 `.pdata`/`.xdata`。ARM64 构建请选择 `@llvm//platforms:windows_aarch64_msvc`。
 
-Native Windows ARM64 uses an ARM64 generator for ARM64 snapshots. Other MSVC
-combinations use the x64 generator, including V8's x64-hosted ARM64 generator.
-The existing GNU snapshot action and its Windows-local CI execution remain
-unchanged. The existing MSVC assembly-to-C++ conversion is also retained.
+原生 Windows ARM64 使用 ARM64 生成器生成 ARM64 快照。其他 MSVC 组合使用 x64 生成器，包括 V8 的 x64 宿主 ARM64 生成器。现有的 GNU 快照 action 及其 Windows 本地 CI 执行保持不变。现有的 MSVC 汇编到 C++ 转换也保留。
 
-Release and CI Cargo builds for Darwin and Linux use `RUSTY_V8_ARCHIVE` plus a
-downloaded `RUSTY_V8_SRC_BINDING_PATH` to point at those `openai/codex` release
-assets directly. We do not use `RUSTY_V8_MIRROR` because the upstream `v8` crate
-hardcodes a `v<crate_version>` tag layout, while our artifacts are published
-under `rusty-v8-v<crate_version>`.
+Darwin 和 Linux 的 release 与 CI Cargo 构建使用 `RUSTY_V8_ARCHIVE` 加下载的 `RUSTY_V8_SRC_BINDING_PATH` 直接指向这些 `openai/codex` release 资产。我们不使用 `RUSTY_V8_MIRROR`，因为上游 `v8` crate 硬编码了 `v<crate_version>` tag 布局，而我们的产物发布在 `rusty-v8-v<crate_version>` 下。
 
-Do not mix artifacts across crate versions. The archive and binding must match
-the exact resolved `v8` crate version in `codex-rs/Cargo.lock`.
+切勿跨 crate 版本混用产物。归档和绑定必须与 `codex-rs/Cargo.lock` 中解析出的确切 `v8` crate 版本匹配。
 
-## Source dependency ownership
+## 源码依赖归属
 
-The Darwin, Linux GNU/musl and Windows source targets consume Codex-owned
-Abseil, Highway, simdutf, ICU, fast_float, dragonbox and fp16 repositories.
-`dependencies.bzl` declares the pinned imports; the `*.BUILD.bazel` overlays
-here declare the targets V8 uses. Abseil, Highway and simdutf apply their C++ runtime
-settings through `dependency_config.bzl`; ICU defines its settings in its own
-overlay.
+Darwin、Linux GNU/musl 和 Windows 源码目标消费由 Codex 拥有的 Abseil、Highway、simdutf、ICU、fast_float、dragonbox 和 fp16 仓库。`dependencies.bzl` 声明固定的导入项；这里的 `*.BUILD.bazel` overlay 声明 V8 使用的目标。Abseil、Highway 和 simdutf 通过 `dependency_config.bzl` 应用其 C++ 运行时设置；ICU 在其自己的 overlay 中定义设置。
 
-`engine_repository.bzl` fetches the V8 source pin and installs Codex's engine
-BUILD into `@v8`. Source filegroups are read from the pinned upstream BUILD
-each fetch, including added, removed or reordered groups. The importer rejects
-missing boundaries, malformed or empty sections, and new compiled targets. Only
-the two known Dragonbox and FP16 declarations are skipped, since the dependency
-overlays already supply them. `v8_binary` is valid V8 syntax, but compiled targets
-must be reviewed against the owned engine BUILD on an upgrade.
-The upstream `bazel/config` platform and CPU package is reused; only the CPU
-setting changes from a CLI flag to an internal setting. `v8_defs.patch` records
-that change and the Codex differences to upstream's `bazel/defs.bzl`:
-internal ABI/runtime settings, their visibility, libc++ headers/runtime, Windows
-compiler and linker settings, and snapshot generation. All engine rules,
-including Torque and V8's test configuration helpers, load from that file.
-The engine BUILD owns feature policy and dependency targets. ABI, runtime and
-CPU settings are selected together by `artifact_profile.bzl` for source and
-release-pair targets.
+`engine_repository.bzl` 获取固定版本的 V8 源码并安装 Codex 的引擎 BUILD 到 `@v8`。每次获取时都会从固定的上游 BUILD 读取源文件分组，包括新增、删除或重排的分组。导入器会拒绝缺失的边界、格式错误或空的分节，以及新的编译目标。只跳过两个已知的 Dragonbox 和 FP16 声明，因为依赖 overlay 已提供它们。`v8_binary` 是有效的 V8 语法，但升级时必须对照自有引擎 BUILD 审查编译目标。
 
-V8's private Abseil is built from the pinned 20250814.1 sources and uses
-`codex_v8_lts_20250814` for its supported inline-namespace option. Protobuf
-keeps the regular shared Abseil module and its `lts_20250814` namespace.
-Both can link into one binary without interposing functions built for different
-C++ runtimes. No V8 dependency needs a hook in shared `rules_cc` libraries.
+上游 `bazel/config` 平台和 CPU 包被复用；只有 CPU 设置从 CLI 标志改为内部设置。`v8_defs.patch` 记录了这一变更以及 Codex 相对上游 `bazel/defs.bzl` 的差异：内部 ABI/运行时设置及其可见性、libc++ 头文件/运行时、Windows 编译器和链接器设置以及快照生成。所有引擎规则（包括 Torque 和 V8 的测试配置辅助函数）都从该文件加载。引擎 BUILD 拥有特性策略和依赖目标。ABI、运行时和 CPU 设置由 `artifact_profile.bzl` 为源码和 release-pair 目标一起选择。
 
-### Updating source dependencies
+V8 的私有 Abseil 从固定的 20250814.1 源码构建，并使用 `codex_v8_lts_20250814` 作为其受支持的内联命名空间选项。Protobuf 保留常规的共享 Abseil 模块及其 `lts_20250814` 命名空间。两者可以链接进同一个二进制文件，而不会互相介入为不同 C++ 运行时构建的函数。V8 的依赖项不需要在共享 `rules_cc` 库中添加钩子。
 
-These are reviewed with each V8 source upgrade. There is no source-pin
-autoupdater: the prebuilt checksum commands above and their CI check validate
-published archive/binding pairs, not these source revisions. Bazel verifies
-the declared download hashes and Git revisions; it does not choose them for us.
+### 更新源码依赖
 
-Use the V8 tag in the root `MODULE.bazel` `engine_repository(name = "v8")`
-(currently `15.2.124.1`) as the input. Read that tag's **unpatched** `DEPS`
-and `MODULE.bazel`; `@v8` deliberately does not include upstream's MODULE.
-On an upgrade, also review `v8_defs.patch` against the new `bazel/defs.bzl`
-and run the V8 source canary. A cleanly applying patch does not by itself
-verify new upstream defaults or code-generation behavior.
+这些依赖会在每次 V8 源码升级时一起评审。没有源码固定项的自动更新器：上面的预编译校验和命令及其 CI 检查只验证已发布的归档/绑定对，而不验证这些源码修订版本。Bazel 会验证声明的下载哈希和 Git 修订版本；它不会替我们选择它们。
+
+以根 `MODULE.bazel` 中 `engine_repository(name = "v8")` 的 V8 tag（当前为 `15.2.124.1`）作为输入。阅读该 tag 的**未打补丁** `DEPS` 和 `MODULE.bazel`；`@v8` 故意不包含上游的 MODULE。升级时还应对照新的 `bazel/defs.bzl` 审查 `v8_defs.patch`，并运行 V8 源码 canary。补丁能干净应用本身并不能验证新的上游默认值或代码生成行为。
 
 ```bash
-v8_tag=15.2.124.1 # Replace with the V8 source tag selected for this upgrade.
+v8_tag=15.2.124.1 # 替换为本次升级选定的 V8 源码 tag。
 gh api "repos/v8/v8/contents/DEPS?ref=$v8_tag" \
   -H 'Accept: application/vnd.github.raw+json' |
   rg -n -A 2 "'third_party/(highway/src|icu|dragonbox/src|fp16/src|fast_float/src|simdutf)'"
@@ -248,42 +122,26 @@ gh api "repos/v8/v8/contents/MODULE.bazel?ref=$v8_tag" \
   -H 'Accept: application/vnd.github.raw+json' | rg 'bazel_dep\(name = "abseil-cpp"'
 ```
 
-- `v8_highway`, `v8_icu`, `v8_dragonbox`, `v8_fp16`: copy the respective
-  DEPS commits. For Highway, use that commit in the archive URL and strip prefix.
-- `v8_fast_float`: use the DEPS commit. If selecting a release-tag archive,
-  verify the tag resolves to that commit, e.g.
-  `gh api repos/fastfloat/fast_float/git/ref/tags/v8.2.10 --jq '.object'`
-  (dereference annotated tags). Current v8.2.10 equals DEPS commit `34164f5`.
-- `v8_simdutf`: DEPS points at a Chromium vendoring repo, not the simdutf
-  source repo. Read the metadata at that DEPS commit:
+- `v8_highway`、`v8_icu`、`v8_dragonbox`、`v8_fp16`：复制相应的 DEPS 提交。对于 Highway，在归档 URL 中使用该提交并去除前缀。
+- `v8_fast_float`：使用 DEPS 提交。如果选择 release-tag 归档，请验证该 tag 解析到该提交，例如 `gh api repos/fastfloat/fast_float/git/ref/tags/v8.2.10 --jq '.object'`（解引用 annotated tag）。当前 v8.2.10 等于 DEPS 提交 `34164f5`。
+- `v8_simdutf`：DEPS 指向 Chromium 的 vendoring 仓库，而不是 simdutf 源码仓库。读取该 DEPS 提交的元数据：
 
   ```bash
-  simdutf_chromium=f7356eed293f8208c40b3c1b344a50bd70971983 # from new DEPS
+  simdutf_chromium=f7356eed293f8208c40b3c1b344a50bd70971983 # 来自新的 DEPS
   curl -fsSL "https://chromium.googlesource.com/chromium/src/third_party/simdutf/+/$simdutf_chromium/README.chromium?format=TEXT" |
     base64 -d
   ```
 
-  Match its `Version:` to the upstream release tag and inspect Chromium's
-  local changes before accepting the source form. Chromium vendors amalgamated
-  files; we build upstream `src/simdutf.cpp`. At the current pin it reports
-  7.7.0, but its `Revision: da645ece` predates the v7.7.0 tag. This is a
-  version match, not an assertion that the repositories' commits or bytes match.
-- `v8_abseil`: follow `abseil-cpp` in V8's unpatched MODULE, not its Chromium
-  DEPS vendor revision. Refresh `abseil_repository.bzl` release archive and
-  its guarded inline namespace together; the V8 namespace must stay private.
+  将其 `Version:` 与上游 release tag 匹配，并在接受源码形式前检查 Chromium 的本地改动。Chromium vendor 的是合并后的文件；我们构建上游的 `src/simdutf.cpp`。当前固定版本报告为 7.7.0，但其 `Revision: da645ece` 早于 v7.7.0 tag。这只是版本号匹配，并不声明仓库提交或字节一致。
+- `v8_abseil`：遵循 V8 未打补丁 MODULE 中的 `abseil-cpp`，而不是其 Chromium DEPS 的 vendor 修订版本。同时刷新 `abseil_repository.bzl` 的 release 归档及其受保护的内联命名空间；V8 命名空间必须保持私有。
 
-For each `http_archive`/`download_and_extract` source, hash the exact new
-URL, not a different archive of the same commit:
+对于每个 `http_archive`/`download_and_extract` 源码，请对确切的新 URL 做哈希，而不是对同一提交的其他归档做哈希：
 
 ```bash
 source_url='https://github.com/google/highway/archive/2607d3b5b0113992fe84d3848859eae13b3b52c1.tar.gz'
 curl -fsSL "$source_url" | shasum -a 256
-# For an integrity= field (Abseil) instead:
+# 对于 integrity= 字段（Abseil）则使用：
 curl -fsSL "$source_url" | openssl dgst -sha256 -binary | openssl base64 -A
 ```
 
-Record the hex digest in `sha256`, or prefix the base64 digest with `sha256-`
-for `integrity`. Review each matching BUILD overlay against its stated source,
-then build the V8 generator and source/archive targets on supported platforms.
-The regular V8 canary/release checks validate the resulting engine; they do not
-prove upstream-version equivalence for a substituted source.
+在 `sha256` 中记录十六进制摘要，或在 `integrity` 中使用带 `sha256-` 前缀的 base64 摘要。对照其声明的源码审查每个匹配的 BUILD overlay，然后在受支持平台上构建 V8 生成器以及源码/归档目标。常规 V8 canary/release 检查验证生成后的引擎；它们并不证明替换源码与上游版本等价。

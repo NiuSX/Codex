@@ -1,18 +1,18 @@
 # Codex SDK
 
-Embed the Codex agent in your workflows and apps.
+将 Codex agent 嵌入你的工作流和应用。
 
-The TypeScript SDK wraps the `codex` CLI from `@openai/codex`. It spawns the CLI and exchanges JSONL events over stdin/stdout.
+TypeScript SDK 封装 `@openai/codex` 的 `codex` CLI。它启动该 CLI，并通过 stdin/stdout 交换 JSONL 事件。
 
-## Installation
+## 安装
 
 ```bash
 npm install @openai/codex-sdk
 ```
 
-Requires Node.js 18+.
+需要 Node.js 18+。
 
-## Quickstart
+## 快速开始
 
 ```typescript
 import { Codex } from "@openai/codex-sdk";
@@ -25,15 +25,15 @@ console.log(turn.finalResponse);
 console.log(turn.items);
 ```
 
-Call `run()` repeatedly on the same `Thread` instance to continue that conversation.
+在同一个 `Thread` 实例上反复调用 `run()` 可继续该对话。
 
 ```typescript
 const nextTurn = await thread.run("Implement the fix");
 ```
 
-### Streaming responses
+### 流式响应
 
-`run()` buffers events until the turn finishes. To react to intermediate progress—tool calls, streaming responses, and file change notifications—use `runStreamed()` instead, which returns an async generator of structured events.
+`run()` 会缓冲事件直到轮次结束。若要对中间进度（工具调用、流式响应和文件变更通知）做出反应，请改用 `runStreamed()`，它返回结构化事件的异步生成器。
 
 ```typescript
 const { events } = await thread.runStreamed("Diagnose the test failure and propose a fix");
@@ -50,9 +50,9 @@ for await (const event of events) {
 }
 ```
 
-### Structured output
+### 结构化输出
 
-The Codex agent can produce a JSON response that conforms to a specified schema. The schema can be provided for each turn as a plain JSON object.
+Codex agent 可以生成符合指定 schema 的 JSON 响应。schema 可以作为普通 JSON 对象为每个轮次提供。
 
 ```typescript
 const schema = {
@@ -69,7 +69,7 @@ const turn = await thread.run("Summarize repository status", { outputSchema: sch
 console.log(turn.finalResponse);
 ```
 
-You can also create a JSON schema from a [Zod schema](https://github.com/colinhacks/zod) using the [`zod-to-json-schema`](https://www.npmjs.com/package/zod-to-json-schema) package and setting the `target` to `"openAi"`.
+也可以使用 [`zod-to-json-schema`](https://www.npmjs.com/package/zod-to-json-schema) 包从 [Zod schema](https://github.com/colinhacks/zod) 创建 JSON schema，并将 `target` 设为 `"openAi"`。
 
 ```typescript
 const schema = z.object({
@@ -83,9 +83,9 @@ const turn = await thread.run("Summarize repository status", {
 console.log(turn.finalResponse);
 ```
 
-### Attaching images
+### 附加图片
 
-Provide structured input entries when you need to include images alongside text. Text entries are concatenated into the final prompt while image entries are passed to the Codex CLI via `--image`.
+当需要在文本之外包含图片时，提供结构化输入条目。文本条目会拼接进最终提示词，而图片条目会通过 `--image` 传给 Codex CLI。
 
 ```typescript
 const turn = await thread.run([
@@ -95,9 +95,9 @@ const turn = await thread.run([
 ]);
 ```
 
-### Resuming an existing thread
+### 恢复现有线程
 
-Threads are persisted in `~/.codex/sessions`. If you lose the in-memory `Thread` object, reconstruct it with `resumeThread()` and keep going.
+线程持久化在 `~/.codex/sessions` 中。如果丢失了内存中的 `Thread` 对象，可用 `resumeThread()` 重建它并继续。
 
 ```typescript
 const savedThreadId = process.env.CODEX_THREAD_ID!;
@@ -105,9 +105,9 @@ const thread = codex.resumeThread(savedThreadId);
 await thread.run("Implement the fix");
 ```
 
-### Working directory controls
+### 工作目录控制
 
-Codex runs in the current working directory by default. To avoid unrecoverable errors, Codex requires the working directory to be a Git repository. You can skip the Git repository check by passing the `skipGitRepoCheck` option when creating a thread.
+Codex 默认在当前工作目录运行。为避免不可恢复的错误，Codex 要求工作目录是 Git 仓库。创建线程时可传入 `skipGitRepoCheck` 选项跳过 Git 仓库检查。
 
 ```typescript
 const thread = codex.startThread({
@@ -116,10 +116,9 @@ const thread = codex.startThread({
 });
 ```
 
-### Controlling the Codex CLI environment
+### 控制 Codex CLI 环境
 
-By default, the Codex CLI inherits the Node.js process environment. Provide the optional `env` parameter when instantiating the
-`Codex` client to fully control which variables the CLI receives—useful for sandboxed hosts like Electron apps.
+默认情况下，Codex CLI 继承 Node.js 进程环境。实例化 `Codex` 客户端时可提供可选的 `env` 参数，完全控制 CLI 接收哪些变量——这对 Electron 应用等沙箱化宿主很有用。
 
 ```typescript
 const codex = new Codex({
@@ -129,13 +128,11 @@ const codex = new Codex({
 });
 ```
 
-The SDK still injects its required variables (such as `CODEX_API_KEY`) on top of the environment you provide. If you set
-`baseUrl`, the SDK passes it as a `--config openai_base_url=...` override.
+SDK 仍会在你提供的环境之上注入其所需变量（例如 `CODEX_API_KEY`）。如果设置了 `baseUrl`，SDK 会将其作为 `--config openai_base_url=...` 覆盖传入。
 
-### Passing `--config` overrides
+### 传入 `--config` 覆盖
 
-Use the `config` option to provide additional Codex CLI configuration overrides. The SDK accepts a JSON object, flattens it
-into dotted paths, and serializes values as TOML literals before passing them as repeated `--config key=value` flags.
+使用 `config` 选项提供额外的 Codex CLI 配置覆盖。SDK 接受 JSON 对象，将其展平为点分路径，并将值序列化为 TOML 字面量，然后作为重复的 `--config key=value` 标志传入。
 
 ```typescript
 const codex = new Codex({
@@ -146,8 +143,7 @@ const codex = new Codex({
 });
 ```
 
-For configuration keys that cannot be expressed as dotted paths, pass raw TOML overrides with `configOverrides`. Each entry
-is forwarded unchanged as a separate `--config` argument, without modifying `CODEX_HOME`:
+对于无法用点分路径表达的配置键，请使用 `configOverrides` 传入原始 TOML 覆盖。每个条目都会原样作为单独的 `--config` 参数转发，不修改 `CODEX_HOME`：
 
 ```typescript
 const codex = new Codex({
@@ -156,5 +152,4 @@ const codex = new Codex({
 });
 ```
 
-Raw overrides are applied after structured `config` overrides and take precedence over them. SDK-managed settings, such as
-`baseUrl`, and thread-specific options are applied afterward and take precedence.
+原始覆盖在结构化 `config` 覆盖之后应用，并优先于它们。SDK 管理的设置（如 `baseUrl`）和线程特定选项随后应用并优先。

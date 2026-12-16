@@ -1,10 +1,8 @@
-# Codex package builder
+# Codex 包构建器
 
-This package contains the implementation behind `scripts/build_codex_package.py`.
-The top-level script is the stable executable entry point; these modules keep the
-package-building logic split by responsibility.
+本包包含 `scripts/build_codex_package.py` 背后的实现。顶层脚本是稳定的可执行入口；这些模块按职责拆分打包逻辑。
 
-Run the builder through `just`:
+通过 `just` 运行构建器：
 
 ```bash
 just assemble-codex-package --help
@@ -12,7 +10,7 @@ just assemble-codex-package --variant codex-app-server
 just assemble-codex-package --target x86_64-unknown-linux-gnu
 ```
 
-The builder creates a canonical Codex package directory:
+构建器会创建一个规范的 Codex 包目录：
 
 ```text
 .
@@ -22,85 +20,39 @@ The builder creates a canonical Codex package directory:
 │   ├── codex-code-mode-host[.exe]
 │   └── codex-exec-server[.exe]
 ├── codex-resources
-│   ├── bwrap                             # Linux only
-│   ├── codex-command-runner.exe          # Windows only
-│   └── codex-windows-sandbox-setup.exe   # Windows only
+│   ├── bwrap                             # 仅 Linux
+│   ├── codex-command-runner.exe          # 仅 Windows
+│   └── codex-windows-sandbox-setup.exe   # 仅 Windows
 └── codex-path
     └── rg[.exe]
 ```
 
-The package directory is the primary artifact. Archive formats such as
-`.tar.gz`, `.tar.zst`, and `.zip` are serializations of that directory.
-The `execServer` field in `codex-package.json` advertises the packaged executor.
-Installers use its presence to repair a missing executor while accepting older
-packages that predate the standalone binary.
+包目录是主要产物。`.tar.gz`、`.tar.zst` 和 `.zip` 等归档格式是该目录的序列化形式。`codex-package.json` 中的 `execServer` 字段声明了打包的执行器。安装器利用该字段的存在来修复缺失的执行器，同时兼容早于独立二进制产物的旧包。
 
-If `--target` is omitted, the builder uses the release target for the current
-host platform. On Linux, that default is a musl target to match Codex release
-artifacts; pass a GNU Linux target explicitly for native glibc local builds. If
-`--package-dir` is omitted, the builder creates a new temporary directory and
-prints its path after the package is built.
+如果省略 `--target`，构建器使用当前宿主平台的发布目标。在 Linux 上，该默认值是 musl 目标，以匹配 Codex 发布产物；如需本地原生 glibc 构建，请显式传入 GNU Linux 目标。如果省略 `--package-dir`，构建器会创建新的临时目录，并在构建完成后打印其路径。
 
-The `--variant` flag selects the package entrypoint. Supported variants are
-`codex` and `codex-app-server`. The `--package-version` flag sets the version in
-`codex-package.json`; it defaults to `[workspace.package].version` in
-`codex-rs/Cargo.toml`.
+`--variant` 标志选择包的入口点。支持的变体为 `codex` 和 `codex-app-server`。`--package-version` 标志设置 `codex-package.json` 中的版本；默认取 `codex-rs/Cargo.toml` 中的 `[workspace.package].version`。
 
-## Source-built artifacts
+## 源码构建产物
 
-Artifacts built from this repository are built by the package builder in one
-grouped `cargo build` command per package when they are needed and no prebuilt
-override was provided:
+当需要源码构建且未提供预编译覆盖时，构建器会在每个包的一条分组 `cargo build` 命令中构建本仓库产物：
 
-- all targets: the selected entrypoint, unless `--entrypoint-bin` is provided
-- all targets: `codex-code-mode-host`, unless `--code-mode-host-bin` is provided
-- all targets: `codex-exec-server`, unless `--exec-server-bin` is provided
-- Linux targets: `bwrap`, unless `--bwrap-bin` is provided
-- Windows targets: `codex-command-runner` and `codex-windows-sandbox-setup`,
-  unless the corresponding prebuilt helper flags are provided
+- 所有目标：选定的入口点，除非提供了 `--entrypoint-bin`
+- 所有目标：`codex-code-mode-host`，除非提供了 `--code-mode-host-bin`
+- 所有目标：`codex-exec-server`，除非提供了 `--exec-server-bin`
+- Linux 目标：`bwrap`，除非提供了 `--bwrap-bin`
+- Windows 目标：`codex-command-runner` 和 `codex-windows-sandbox-setup`，除非提供了对应的预编译辅助程序标志
 
-The default cargo profile is `dev-small` because local iteration should favor
-fast, small builds. Release jobs should pass `--cargo-profile release` and an
-explicit target. Release jobs that already built and signed/notarized the
-entrypoint should pass `--entrypoint-bin` so the package contains that exact
-binary instead of rebuilding it.
+默认 cargo profile 是 `dev-small`，因为本地迭代应优先快速、小体积构建。发布任务应传入 `--cargo-profile release` 和显式目标。已经构建并完成签名/公证入口点的发布任务应传入 `--entrypoint-bin`，使包包含该确切二进制，而不是重新构建。
 
-Release jobs should likewise pass `--code-mode-host-bin` and `--exec-server-bin`
-so the package preserves the signed host and executor beside the entrypoint.
+发布任务同样应传入 `--code-mode-host-bin` 和 `--exec-server-bin`，使包在入口点旁边保留已签名的 host 和执行器。
 
-On Linux and macOS, the builder strips symbols from the **package copies** of
-source-built release-profile entrypoint, code-mode host, and executor binaries. Cargo outputs
-retain their symbols for debugging. The default `--strip auto` also preserves
-development/profiling builds and prebuilt inputs
-byte-for-byte, including signatures. Use `--strip all` to also strip prebuilt
-first-party executable copies, or `--strip none` to keep symbols in every package copy.
-Strip before production signing; `--strip all` is not appropriate for inputs
-whose release signatures must be preserved. Windows MSVC symbols are separate
-PDB files and are not included in the package.
+在 Linux 和 macOS 上，构建器会从 release profile 源码构建的入口点、code-mode host 和执行器的**包内副本**中剥离符号。Cargo 输出保留符号以便调试。默认的 `--strip auto` 也会逐字节保留开发/profiling 构建和预编译输入，包括签名。使用 `--strip all` 也会剥离预编译的第一方可执行文件副本，使用 `--strip none` 则在所有包副本中保留符号。应在生产签名之前剥离；`--strip all` 不适用于必须保留发布签名的输入。Windows MSVC 符号是单独的 PDB 文件，不会包含在包中。
 
-macOS uses `xcrun strip -S -x`, matching the release pipeline and preserving
-executable ad-hoc signatures. Linux uses `llvm-strip`, a target-prefixed GNU
-strip, or native GNU strip when the host architecture matches. For cross builds,
-install `llvm-strip` or pass `--strip-tool /path/to/target-strip`. Missing tools
-or strip failures fail the build; use `--strip none` to deliberately opt out.
-Third-party resources are copied unchanged. In particular, never strip `bwrap`
-after its integrity digest has been embedded in Codex.
+macOS 使用 `xcrun strip -S -x`，与发布流水线一致并保留可执行文件的 ad-hoc 签名。Linux 使用 `llvm-strip`、带目标前缀的 GNU strip，或在宿主架构匹配时使用原生 GNU strip。交叉构建时请安装 `llvm-strip` 或传入 `--strip-tool /path/to/target-strip`。缺少工具或剥离失败会导致构建失败；请使用 `--strip none` 显式退出剥离。第三方资源原样复制。特别是，在 `bwrap` 的完整性摘要被嵌入 Codex 后，绝不要剥离 `bwrap`。
 
-Release jobs that already built package resource binaries should also pass the
-corresponding resource flags: `--bwrap-bin` for Linux packages, and
-`--codex-command-runner-bin` plus `--codex-windows-sandbox-setup-bin` for
-Windows packages. This keeps package archive creation as a pure staging step
-after signing instead of rebuilding resources.
+已经构建包资源二进制的发布任务还应传入相应资源标志：Linux 包使用 `--bwrap-bin`，Windows 包使用 `--codex-command-runner-bin` 和 `--codex-windows-sandbox-setup-bin`。这样在签名后，创建包归档就只是纯暂存步骤，无需重新构建资源。
 
-When the builder source-builds an entrypoint for a Darwin or Linux target, it
-downloads and verifies the matching Codex-built V8 release pair before invoking
-Cargo and sets `RUSTY_V8_ARCHIVE` plus `RUSTY_V8_SRC_BINDING_PATH` for that
-build. Windows targets keep Cargo's release-build MSVC artifact path. Explicit
-overrides remain authoritative when both variables are already set. Set
-`V8_FROM_SOURCE=1` to leave the build with the `v8` crate source-build path.
+当构建器为 Darwin 或 Linux 目标源码构建入口点时，它会在调用 Cargo 之前下载并验证匹配的 Codex 构建 V8 发布对，并为该构建设置 `RUSTY_V8_ARCHIVE` 和 `RUSTY_V8_SRC_BINDING_PATH`。Windows 目标保持 Cargo 的 release 构建 MSVC 产物路径。当两个变量都已设置时，显式覆盖仍然优先。设置 `V8_FROM_SOURCE=1` 可让构建使用 `v8` crate 的源码构建路径。
 
-`rg` is not built from this repository, so the builder fetches it from the
-DotSlash manifest at `scripts/codex_package/rg`. Downloaded archives are cached
-under `$TMPDIR/codex-package/<target>-rg` and are reused only after the recorded
-size and SHA-256 digest have been verified. Pass `--rg-bin` to use a local
-ripgrep executable instead.
+`rg` 不从本仓库构建，因此构建器会从 `scripts/codex_package/rg` 的 DotSlash manifest 获取它。下载的归档缓存在 `$TMPDIR/codex-package/<target>-rg` 下，并且只有在记录的尺寸和 SHA-256 摘要验证通过后才会复用。传入 `--rg-bin` 可使用本地 ripgrep 可执行文件。

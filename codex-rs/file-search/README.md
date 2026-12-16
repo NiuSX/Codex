@@ -1,5 +1,5 @@
 # codex_file_search
 
-Fast fuzzy file search tool for Codex.
+Codex 的快速模糊文件搜索工具。
 
-Uses <https://crates.io/crates/ignore> under the hood (which is what `ripgrep` uses) to traverse a directory (while honoring `.gitignore`, etc.) to produce the list of files to search and then uses <https://crates.io/crates/nucleo-matcher> to fuzzy-match the user supplied `PATTERN` against the corpus.
+底层使用 <https://crates.io/crates/ignore>（`ripgrep` 所用的同一个库）遍历目录（同时遵循 `.gitignore` 等规则）生成待搜索的文件列表，然后使用 <https://crates.io/crates/nucleo-matcher> 将用户提供的 `PATTERN` 与语料做模糊匹配。

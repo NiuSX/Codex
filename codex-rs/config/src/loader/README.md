@@ -1,14 +1,14 @@
 # `codex-config` loader
 
-This module is the canonical place to **load and describe Codex configuration layers** (user config, CLI/session overrides, cloud-managed config, managed config, and MDM-managed preferences) and to produce:
+本模块是**加载和描述 Codex 配置层**（用户配置、CLI/会话覆盖、云托管配置、托管配置以及 MDM 托管偏好）的规范位置，并负责生成：
 
-- An **effective merged** TOML config.
-- **Per-key origins** metadata (which layer “wins” for a given key).
-- **Per-layer versions** (stable fingerprints) used for optimistic concurrency / conflict detection.
+- **合并后的有效** TOML 配置。
+- **逐键来源**元数据（哪个层对给定键“获胜”）。
+- **逐层版本**（稳定指纹），用于乐观并发 / 冲突检测。
 
-## Public surface
+## 公共接口
 
-Exported from `codex_config::loader`:
+从 `codex_config::loader` 导出：
 
 - `load_config_layers_state(fs, codex_home, cwd_opt, cli_overrides, options, thread_config_loader) -> ConfigLayerStack`
 - `ConfigLayerStack`
@@ -16,42 +16,33 @@ Exported from `codex_config::loader`:
   - `origins() -> HashMap<String, ConfigLayerMetadata>`
   - `layers_high_to_low() -> impl Iterator<Item = &ConfigLayerEntry>`
   - `with_user_config(user_config) -> ConfigLayerStack`
-- `ConfigLayerEntry` (one layer’s `{name, config, version, disabled_reason}`; `name` carries source metadata)
-- `ConfigLoadOptions` (user-facing load behavior such as strict config validation)
-- `LoaderOverrides` (test/override hooks for managed config sources)
-- `merge_toml_values(base, overlay)` (public helper used elsewhere)
+- `ConfigLayerEntry`（单个层的 `{name, config, version, disabled_reason}`；`name` 携带来源元数据）
+- `ConfigLoadOptions`（面向用户的加载行为，例如严格的配置校验）
+- `LoaderOverrides`（用于托管配置来源的测试/覆盖钩子）
+- `merge_toml_values(base, overlay)`（在其他地方使用的公共辅助函数）
 
-## Layering model
+## 分层模型
 
-Precedence is **top overrides bottom**:
+优先级规则是**上层覆盖下层**：
 
-1. `LegacyManagedConfigTomlFromMdm` (MDM-delivered `managed_config.toml`, while it is being phased out)
-2. `LegacyManagedConfigTomlFromFile` (`managed_config.toml`, while it is being phased out)
-3. `SessionFlags` (CLI overrides, applied as dotted-path TOML writes)
-4. `Project` config (`.codex/config.toml`)
-5. `User` profile config, when present
-6. `User` config (`config.toml`)
-7. `EnterpriseManaged` cloud-managed config bundle layers
-8. `System` config (`/etc/codex/config.toml` or the Windows system config path)
+1. `LegacyManagedConfigTomlFromMdm`（MDM 下发的 `managed_config.toml`，正在逐步淘汰）
+2. `LegacyManagedConfigTomlFromFile`（`managed_config.toml`，正在逐步淘汰）
+3. `SessionFlags`（CLI 覆盖，以点分路径 TOML 写入的形式应用）
+4. `Project` 配置（`.codex/config.toml`）
+5. `User` profile 配置（存在时）
+6. `User` 配置（`config.toml`）
+7. `EnterpriseManaged` 云托管配置 bundle 层
+8. `System` 配置（`/etc/codex/config.toml` 或 Windows 系统配置路径）
 
-`ConfigLayerStack` stores layers in the opposite order internally: lowest
-precedence first, highest precedence last, so later layers override earlier
-layers when folded. Thread config entries supplied by `thread_config_loader` are
-inserted according to their translated `ConfigLayerSource` precedence.
+`ConfigLayerStack` 内部按相反顺序存储层：最低优先级在前，最高优先级在后，因此折叠时后加入的层覆盖前面的层。由 `thread_config_loader` 提供的线程配置条目会按其转换后的 `ConfigLayerSource` 优先级插入。
 
-Project-root discovery and project trust use the applicable non-project layers,
-including legacy managed-file and MDM config at their normal precedence. The
-managed layers remain above project and session layers in the final stack.
-Executor-local reads use their own system, base-user, and legacy managed sources;
-they do not include cloud config, selected profiles, or session flags.
+项目根目录发现和项目信任使用适用的非项目层，包括按正常优先级参与的旧版托管文件和 MDM 配置。最终栈中托管层仍位于项目和会话层之上。执行器本地读取使用其自身的系统、基础用户和旧版托管来源；它们不包含云配置、选定 profile 或会话 flags。
 
-Layers with a `disabled_reason` are still surfaced for UI, but are ignored when
-computing the effective config and origins metadata. This is what
-`ConfigLayerStack::effective_config()` implements.
+带有 `disabled_reason` 的层仍会呈现给 UI，但在计算有效配置和来源元数据时被忽略。这就是 `ConfigLayerStack::effective_config()` 的实现。
 
-## Typical usage
+## 典型用法
 
-Most callers want the effective config plus metadata:
+大多数调用方需要有效配置以及元数据：
 
 ```rust
 use codex_config::LoaderOverrides;
@@ -77,14 +68,14 @@ let origins = layers.origins();
 let layers_for_ui = layers.layers_high_to_low().collect::<Vec<_>>();
 ```
 
-## Internal layout
+## 内部布局
 
-Implementation is split by concern:
+实现按职责拆分：
 
-- `state.rs`: public types (`ConfigLayerEntry`, `ConfigLayerStack`) + merge/origins convenience methods.
-- `layer_io.rs`: reading `config.toml`, managed config, and managed preferences inputs.
-- `project_discovery.rs`: shared managed-config composition for project-root and trust discovery.
-- `overrides.rs`: CLI dotted-path overrides → TOML “session flags” layer.
-- `merge.rs`: recursive TOML merge.
-- `fingerprint.rs`: stable per-layer hashing and per-key origins traversal.
-- `macos.rs`: managed preferences integration (macOS only).
+- `state.rs`：公共类型（`ConfigLayerEntry`、`ConfigLayerStack`）+ 合并/来源便捷方法。
+- `layer_io.rs`：读取 `config.toml`、托管配置和托管偏好输入。
+- `project_discovery.rs`：用于项目根目录和信任发现的共享托管配置组合。
+- `overrides.rs`：CLI 点分路径覆盖 → TOML“session flags”层。
+- `merge.rs`：递归 TOML 合并。
+- `fingerprint.rs`：稳定的逐层哈希和逐键来源遍历。
+- `macos.rs`：托管偏好集成（仅 macOS）。

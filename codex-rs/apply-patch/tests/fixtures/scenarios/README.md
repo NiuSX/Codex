@@ -1,11 +1,11 @@
-# Overview
-This directory is a collection of end to end tests for the apply-patch specification, meant to be easily portable to other languages or platforms.
+# 概述
+本目录是 apply-patch 规范的端到端测试集合，旨在方便地移植到其他语言或平台。
 
 
-# Specification
-Each test case is one directory, composed of input state (input/), the patch operation (patch.txt), and the expected final state (expected/). This structure is designed to keep tests simple (i.e. test exactly one patch at a time) while still providing enough flexibility to test any given operation across files.
+# 规范
+每个测试用例对应一个目录，由输入状态（input/）、补丁操作（patch.txt）和期望的最终状态（expected/）组成。该结构旨在保持测试简单（即一次只测试一个补丁），同时仍提供足够的灵活性来跨文件测试任意给定操作。
 
-Here's what this would look like for a simple test apply-patch test case to create a new file:
+下面是一个创建新文件的简单 apply-patch 测试用例示例：
 
 ```
 001_add/

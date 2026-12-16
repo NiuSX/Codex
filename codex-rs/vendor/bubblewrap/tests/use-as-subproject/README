@@ -1,3 +1,1 @@
-This is a simple example of a project that uses bubblewrap as a
-subproject. The intention is that if this project can successfully build
-bubblewrap as a subproject, then so could Flatpak.
+这是一个使用 bubblewrap 作为子项目的简单示例项目。其意图是：如果这个项目能成功将 bubblewrap 构建为子项目，那么 Flatpak 也可以。

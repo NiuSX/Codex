@@ -1,13 +1,13 @@
 # @openai/codex-responses-api-proxy
 
-<p align="center"><code>npm i -g @openai/codex-responses-api-proxy</code> to install <code>codex-responses-api-proxy</code></p>
+<p align="center">运行 <code>npm i -g @openai/codex-responses-api-proxy</code> 以安装 <code>codex-responses-api-proxy</code></p>
 
-This package distributes the prebuilt [Codex Responses API proxy binary](https://github.com/openai/codex/tree/main/codex-rs/responses-api-proxy) for macOS, Linux, and Windows.
+本包分发适用于 macOS、Linux 和 Windows 的预编译 [Codex Responses API 代理二进制文件](https://github.com/openai/codex/tree/main/codex-rs/responses-api-proxy)。
 
-To see available options, run:
+查看可用选项，请运行：
 
 ```
 node ./bin/codex-responses-api-proxy.js --help
 ```
 
-Refer to [`codex-rs/responses-api-proxy/README.md`](https://github.com/openai/codex/blob/main/codex-rs/responses-api-proxy/README.md) for detailed documentation.
+详细文档请参考 [`codex-rs/responses-api-proxy/README.md`](https://github.com/openai/codex/blob/main/codex-rs/responses-api-proxy/README.md)。

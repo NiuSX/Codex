@@ -1,33 +1,21 @@
 # argument-comment-lint
 
-Isolated [Dylint](https://github.com/trailofbits/dylint) library for enforcing
-Rust argument comments in the exact `/*param*/` shape.
+独立的 [Dylint](https://github.com/trailofbits/dylint) 库，用于强制 Rust 参数注释采用精确的 `/*param*/` 形式。
 
-Prefer self-documenting APIs over comment-heavy call sites when possible. If a
-call site would otherwise read like `foo(false)` or `bar(None)`, consider an
-enum, named helper, newtype, or another idiomatic Rust API shape first, and
-use an argument comment only when a smaller compatibility-preserving change is
-more appropriate.
+尽可能优先使用自解释的 API，而不是注释繁重的调用点。如果某个调用点否则读起来像 `foo(false)` 或 `bar(None)`，请优先考虑枚举、具名辅助函数、newtype 或其他惯用 Rust API 形式，只有在更小的、保持兼容性的改动更合适时才使用参数注释。
 
-It provides two lints:
+它提供两个 lint：
 
-- `argument_comment_mismatch` (`warn` by default): validates that a present
-  `/*param*/` comment matches the resolved callee parameter name.
-- `uncommented_anonymous_literal_argument` (`allow` by default): flags
-  anonymous literal-like arguments such as `None`, `true`, `false`, and numeric
-  literals when they do not have a preceding `/*param*/` comment.
+- `argument_comment_mismatch`（默认 `warn`）：校验存在的 `/*param*/` 注释是否与解析出的被调函数参数名匹配。
+- `uncommented_anonymous_literal_argument`（默认 `allow`）：标记没有前置 `/*param*/` 注释的匿名类字面量参数，例如 `None`、`true`、`false` 和数字字面量。
 
-String and char literals are exempt because they are often already
-self-descriptive at the callsite.
+字符串和字符字面量被豁免，因为它们在调用点通常已经自解释。
 
-The sole non-self method argument is also exempt when the method name matches
-the resolved parameter name. For example, `.enabled(false)` is already
-self-descriptive when it resolves to `fn enabled(self, enabled: bool)`. An
-explicit argument comment is still checked for a mismatch.
+当方法名与解析出的参数名匹配时，唯一的非 self 方法参数也被豁免。例如，`.enabled(false)` 在解析为 `fn enabled(self, enabled: bool)` 时已经自解释。显式参数注释仍会检查是否不匹配。
 
-## Behavior
+## 行为
 
-Given:
+给定：
 
 ```rust
 fn create_openai_url(base_url: Option<String>, retry_count: usize) -> String {
@@ -36,27 +24,27 @@ fn create_openai_url(base_url: Option<String>, retry_count: usize) -> String {
 }
 ```
 
-This is accepted:
+以下写法被接受：
 
 ```rust
 create_openai_url(/*base_url*/ None, /*retry_count*/ 3);
 ```
 
-This is warned on by `argument_comment_mismatch`:
+以下写法会被 `argument_comment_mismatch` 警告：
 
 ```rust
 create_openai_url(/*api_base*/ None, 3);
 ```
 
-This is only warned on when `uncommented_anonymous_literal_argument` is enabled:
+以下写法仅在启用 `uncommented_anonymous_literal_argument` 时才会警告：
 
 ```rust
 create_openai_url(None, 3);
 ```
 
-## Development
+## 开发
 
-Install the required tooling once:
+一次性安装所需工具：
 
 ```bash
 rustup toolchain install nightly-2026-08-20 \
@@ -67,20 +55,16 @@ rustup run nightly-2026-08-20 cargo install --locked \
   cargo-dylint@6.3.0 dylint-link@6.3.0
 ```
 
-Run the lint crate tests:
+运行 lint crate 测试：
 
 ```bash
 cd tools/argument-comment-lint
 cargo test
 ```
 
-GitHub releases also publish a DotSlash file named
-`argument-comment-lint` for macOS arm64, Linux arm64, Linux x64, and Windows
-x64. The published package contains a small runner executable, a bundled
-`cargo-dylint`, and the prebuilt lint library.
+GitHub releases 还会为 macOS arm64、Linux arm64、Linux x64 和 Windows x64 发布名为 `argument-comment-lint` 的 DotSlash 文件。发布的包包含一个小型 runner 可执行文件、随附的 `cargo-dylint` 以及预编译的 lint 库。
 
-The package is not a full Rust toolchain. Running the prebuilt path still
-requires the pinned nightly toolchain to be installed via `rustup`:
+该包不是完整的 Rust 工具链。运行预编译路径仍需通过 `rustup` 安装固定的 nightly 工具链：
 
 ```bash
 rustup toolchain install nightly-2026-08-20 \
@@ -89,15 +73,9 @@ rustup toolchain install nightly-2026-08-20 \
   --component rust-src
 ```
 
-The checked-in DotSlash file lives at `tools/argument-comment-lint/argument-comment-lint`.
-`run-prebuilt-linter.py` resolves that file via `dotslash` and is the path used by
-targeted package runs such as `just argument-comment-lint -p codex-core`.
-Repo-wide runs now go through a native Bazel aspect that invokes a custom
-`rustc_driver` and reuses Bazel-managed Rust dependency metadata instead of
-spawning `cargo dylint` once per crate. The source-build path remains available
-in `run.py` for people iterating on the lint crate itself.
+已提交的 DotSlash 文件位于 `tools/argument-comment-lint/argument-comment-lint`。`run-prebuilt-linter.py` 通过 `dotslash` 解析该文件，这也是 `just argument-comment-lint -p codex-core` 等定目标包运行所使用的路径。全仓库运行现在通过原生 Bazel aspect 进行，它调用自定义 `rustc_driver` 并复用 Bazel 管理的 Rust 依赖元数据，而不是为每个 crate 启动一次 `cargo dylint`。对于迭代 lint crate 本身的人，源码构建路径仍保留在 `run.py` 中。
 
-The Unix archive layout is:
+Unix 归档布局为：
 
 ```text
 argument-comment-lint/
@@ -108,30 +86,19 @@ argument-comment-lint/
     libargument_comment_lint@<nightly>-<target>.dylib|so
 ```
 
-On Windows the same layout is published as a `.zip`, with `.exe` and `.dll`
-filenames instead.
+在 Windows 上，相同布局会以 `.zip` 发布，文件名后缀改为 `.exe` 和 `.dll`。
 
-DotSlash resolves the package entrypoint to `argument-comment-lint/bin/argument-comment-lint`
-(or `.exe` on Windows). That runner finds the sibling bundled `cargo-dylint`
-binary and the single packaged Dylint library under `lib/`, normalizes the
-library filename to the nightly channel without the host triple when
-needed, and then invokes `cargo-dylint dylint --lib-path <that-library>` with
-the repo's default `DYLINT_RUSTFLAGS` and `CARGO_INCREMENTAL=0` settings.
+DotSlash 将包入口解析为 `argument-comment-lint/bin/argument-comment-lint`（Windows 上为 `.exe`）。该 runner 会找到同级的随附 `cargo-dylint` 二进制和 `lib/` 下唯一的打包 Dylint 库，必要时将库文件名规范化为不含宿主三元组的 nightly 通道名，然后使用仓库默认的 `DYLINT_RUSTFLAGS` 和 `CARGO_INCREMENTAL=0` 设置调用 `cargo-dylint dylint --lib-path <that-library>`。
 
-The repository's `run-prebuilt-linter.py` wrapper invokes the bundled
-`cargo-dylint` and normalizes the library filename itself. It makes sure
-the `rustup` shims stay ahead of any direct toolchain
-`cargo` binary on `PATH`, and sets `RUSTUP_HOME` from `rustup show home` when
-the environment does not already provide it. That extra `RUSTUP_HOME` export is
-required for the current Windows Dylint driver path.
+仓库的 `run-prebuilt-linter.py` wrapper 会调用随附的 `cargo-dylint` 并自行规范化库文件名。它确保 `rustup` shim 保持在 PATH 上任何直接工具链 `cargo` 二进制之前，并在环境尚未提供时从 `rustup show home` 设置 `RUSTUP_HOME`。额外的 `RUSTUP_HOME` 导出对于当前 Windows Dylint driver 路径是必需的。
 
-If you are changing the lint crate itself, use the source-build wrapper:
+如果你正在修改 lint crate 本身，请使用源码构建 wrapper：
 
 ```bash
 ./tools/argument-comment-lint/run.py -p codex-core
 ```
 
-Run the lint against `codex-rs` from the repo root:
+从仓库根目录对 `codex-rs` 运行 lint：
 
 ```bash
 just argument-comment-lint
@@ -141,27 +108,15 @@ bazel build --config=argument-comment-lint -- \
 just argument-comment-lint -p codex-core
 ```
 
-If no package selection is provided, `just argument-comment-lint` now defaults
-to the Bazel aspect path over `//codex-rs/...`. The Python wrappers remain the
-package-scoped escape hatch and still default the underlying Cargo invocation
-to `--all-targets` unless you explicitly narrow the target set, so targeted
-wrapper runs cover test-only call sites by default. The Bazel entrypoints use
-`tools/argument-comment-lint/list-bazel-targets.sh` to add the internal
-manual `*-unit-tests-bin` Rust targets explicitly, so inline `#[cfg(test)]`
-call sites are covered without pulling in unrelated manual release targets.
+如果未提供包选择，`just argument-comment-lint` 现在默认对 `//codex-rs/...` 使用 Bazel aspect 路径。Python wrapper 仍是包范围的应急出口，并且除非你显式收窄目标集，否则默认底层 Cargo 调用为 `--all-targets`，因此定向 wrapper 运行默认覆盖仅测试的调用点。Bazel 入口点使用 `tools/argument-comment-lint/list-bazel-targets.sh` 显式添加内部 manual 的 `*-unit-tests-bin` Rust 目标，从而覆盖行内 `#[cfg(test)]` 调用点，而不会拉入无关的 manual release 目标。
 
-Repo runs also promote `argument_comment_mismatch` and
-`uncommented_anonymous_literal_argument` to errors by default:
+仓库运行默认还会将 `argument_comment_mismatch` 和 `uncommented_anonymous_literal_argument` 提升为错误：
 
 ```bash
 ./tools/argument-comment-lint/run-prebuilt-linter.py -p codex-core
 ```
 
-The wrapper does that by setting `DYLINT_RUSTFLAGS`, and it leaves an explicit
-existing setting alone. It also defaults `CARGO_INCREMENTAL=0` unless you have
-already set it, because the current nightly Dylint flow can otherwise hit a
-rustc incremental compilation ICE locally. To override that behavior for an ad
-hoc run:
+wrapper 通过设置 `DYLINT_RUSTFLAGS` 实现这一点，并保留已存在的显式设置。除非你已设置，否则它还会默认 `CARGO_INCREMENTAL=0`，因为当前 nightly Dylint 流程在本地可能触发 rustc 增量编译 ICE。若要在临时运行中覆盖该行为：
 
 ```bash
 DYLINT_RUSTFLAGS="-A argument-comment-mismatch -A uncommented-anonymous-literal-argument" \
@@ -169,7 +124,7 @@ CARGO_INCREMENTAL=1 \
   ./tools/argument-comment-lint/run.py -p codex-core
 ```
 
-To override an explicitly narrow target selection, or to be explicit in scripts:
+若要覆盖显式收窄的目标选择，或在脚本中明确指定：
 
 ```bash
 ./tools/argument-comment-lint/run-prebuilt-linter.py -p codex-core -- --all-targets

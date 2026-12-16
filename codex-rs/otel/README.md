@@ -1,18 +1,15 @@
 # codex-otel
 
-`codex-otel` is the OpenTelemetry integration crate for Codex. It provides:
+`codex-otel` 是 Codex 的 OpenTelemetry 集成 crate。它提供：
 
-- Provider wiring for log/trace/metric exporters (`codex_otel::OtelProvider`
-  and `codex_otel::provider`).
-- Session-scoped business event emission via `codex_otel::SessionTelemetry`.
-- Low-level metrics APIs via `codex_otel::metrics`.
-- Trace-context helpers via `codex_otel::trace_context` and crate-root re-exports.
+- 日志/trace/metric 导出器的 provider 接线（`codex_otel::OtelProvider` 和 `codex_otel::provider`）。
+- 通过 `codex_otel::SessionTelemetry` 发出会话级业务事件。
+- 通过 `codex_otel::metrics` 提供底层指标 API。
+- 通过 `codex_otel::trace_context` 及 crate 根重新导出提供 trace 上下文辅助函数。
 
-## Tracing and logs
+## 追踪与日志
 
-Create an OTEL provider from `OtelSettings`. The provider also configures
-metrics (when enabled), then attach its layers to your `tracing_subscriber`
-registry:
+从 `OtelSettings` 创建 OTEL provider。provider 还会配置指标（启用时），然后将其层附加到你的 `tracing_subscriber` registry：
 
 ```rust
 use codex_http_client::{HttpClientFactory, OutboundProxyPolicy};
@@ -54,8 +51,7 @@ if let Some(provider) = OtelProvider::try_new(&settings)? {
 }
 ```
 
-Configured span attributes and W3C tracestate member fields are applied to
-exported trace spans and propagated trace context:
+配置的 span 属性和 W3C tracestate 成员字段会应用到导出的 trace span 以及传播的 trace 上下文：
 
 ```toml
 [otel.span_attributes]
@@ -66,19 +62,11 @@ alpha = "one"
 beta = "two"
 ```
 
-Configured tracestate members and encoded values must be valid W3C tracestate.
-Each nested table is encoded as semicolon-separated `key:value` fields inside
-that member. If propagated trace context already has the named member, Codex
-upserts configured fields and preserves other fields in that member. This
-config shape does not support setting opaque tracestate member values. Invalid
-trace metadata entries are ignored during config load and reported as startup
-warnings.
+配置的 tracestate 成员及其编码值必须是合法的 W3C tracestate。每个嵌套表在该成员内编码为以分号分隔的 `key:value` 字段。如果传播的 trace 上下文中已存在该命名成员，Codex 会更新配置字段并保留该成员中的其他字段。此配置形态不支持设置不透明的 tracestate 成员值。无效的 trace 元数据条目会在配置加载时忽略，并作为启动警告报告。
 
-## SessionTelemetry (events)
+## SessionTelemetry（事件）
 
-`SessionTelemetry` adds consistent metadata to tracing events and helps record
-Codex-specific session events. Rich session/business events should go through
-`SessionTelemetry`; subsystem-owned audit events can stay with the owning subsystem.
+`SessionTelemetry` 为 tracing 事件添加一致的元数据，并帮助记录 Codex 特有的会话事件。丰富的会话/业务事件应通过 `SessionTelemetry` 发送；子系统拥有的审计事件可以留在所属子系统。
 
 ```rust
 use codex_otel::SessionTelemetry;
@@ -99,100 +87,47 @@ let manager = SessionTelemetry::new(
 manager.user_prompt(&prompt_items);
 ```
 
-### Skill invocation logs
+### Skill 调用日志
 
-`codex.skill_invocation` records explicit skill injection and detected implicit use,
-including reads through the skills tools. It contains `skill.name`,
-`skill.invocation_type` (`explicit` or `implicit`), `conversation.id`, `turn.id`,
-model and client metadata, and available `skill.scope`, `skill.plugin_id`,
-`user.id`, and `user.account_id`. The user ID identifies the authenticated ChatGPT
-user; the account ID identifies the workspace. Missing identity fields are omitted,
-including the user ID for API-key authentication.
+`codex.skill_invocation` 记录显式 skill 注入和检测到的隐式使用，包括通过 skills 工具进行的读取。它包含 `skill.name`、`skill.invocation_type`（`explicit` 或 `implicit`）、`conversation.id`、`turn.id`、模型和客户端元数据，以及可用的 `skill.scope`、`skill.plugin_id`、`user.id` 和 `user.account_id`。用户 ID 标识已认证的 ChatGPT 用户；账户 ID 标识工作区。缺失的身份字段会被省略，包括 API 密钥认证时的用户 ID。
 
-The event excludes skill contents, descriptions, resource paths, email addresses,
-prompts, tool arguments, and tool output. It reports detected use, not successful
-task completion. Shell-based implicit detection is best effort and is deduplicated
-per skill within a turn; explicit injection and later implicit access are distinct
-events. Skill-tool reads retain their existing invocation behavior.
+该事件排除 skill 内容、描述、资源路径、电子邮箱地址、提示词、工具参数和工具输出。它报告检测到的使用，而非任务成功完成。基于 shell 的隐式检测是尽力而为的，并在一个轮次内按 skill 去重；显式注入和之后的隐式访问是不同事件。Skill 工具读取保留其现有调用行为。
 
-Skill events use the existing OTEL log exporter and are included automatically
-when `otel.exporter` points to an OTLP HTTP or gRPC destination. The default
-`otel.exporter = "none"` exports no logs. No additional configuration or skill-event
-opt-in is required; the destination also receives the other existing log events.
+Skill 事件使用现有的 OTEL 日志导出器，当 `otel.exporter` 指向 OTLP HTTP 或 gRPC 目标时自动包含。默认的 `otel.exporter = "none"` 不导出任何日志。无需额外配置或 skill 事件选择加入；该目标也会收到其他现有日志事件。
 
 ```toml
 [otel]
 exporter = { otlp-http = { endpoint = "https://collector.example.com/v1/logs", protocol = "json" } }
 ```
 
-### Agent response logs
+### Agent 响应日志
 
-Set `otel.log_agent_responses = true` with an OTLP HTTP or gRPC log exporter to
-emit `codex.agent_response` for completed assistant messages explicitly marked
-`final_answer`. The default is false, independent of `otel.log_user_prompt`;
-disabled response logging emits no event. Main agents and spawned task agents
-are included. Internal/review/compaction/memory agents, commentary, untagged
-messages, streaming deltas, tool-generated async messages, and history replay
-are excluded. Plans are preserved and memory-citation markup is removed from
-the exported copy without changing the stored answer.
+配合 OTLP HTTP 或 gRPC 日志导出器设置 `otel.log_agent_responses = true`，以便为显式标记为 `final_answer` 的已完成助手消息发出 `codex.agent_response`。默认值为 false，独立于 `otel.log_user_prompt`；禁用响应日志时不发出事件。包含主 agent 和派生的任务 agent。排除内部/评审/压缩/记忆 agent、commentary、未打标签消息、流式增量、工具生成的异步消息以及历史回放。计划会被保留，导出副本中会移除记忆引用标记，而不改变存储的答案。
 
-Opting in exports potentially sensitive response text, including subagent work
-absent from the main answer, to your log destination. Text is sent only to logs,
-capped at 65,536 UTF-8 bytes at a character boundary, without a truncation notice.
-`response_length` is the original byte count after citation removal, and
-`response_truncated` indicates whether the cap removed text.
-The log-only target is excluded from trace export, local state logs, and the
-feedback log buffer.
+选择启用会将可能敏感的响应文本（包括未出现在主答案中的子 agent 工作）导出到你的日志目标。文本只发送到日志，在字符边界处限制为 65,536 UTF-8 字节，不附带截断提示。`response_length` 是移除引用后的原始字节数，`response_truncated` 表示是否因上限移除了文本。该仅日志目标被排除在 trace 导出、本地状态日志和反馈日志缓冲区之外。
 
-Events include standard session attributes, `agent.type` (`main` or `subagent`),
-`turn.id`, and `item.id`. `conversation.id` identifies the emitting thread.
-Available lineage includes `parent.conversation.id`, `parent.turn.id`,
-`root.turn.id`, and `initiating.agent.path`. The parent conversation is the
-structural owner; the parent turn is the trigger and may belong to another
-agent. They are not a guaranteed matching pair or a supported Compliance API join.
-Completion is logged even if the turn later fails. Duplicate item completions
-are suppressed within a turn; delivery retains the existing best-effort exporter
-behavior, without an exactly-once guarantee.
+事件包含标准会话属性、`agent.type`（`main` 或 `subagent`）、`turn.id` 和 `item.id`。`conversation.id` 标识发出事件的线程。可用的血缘信息包括 `parent.conversation.id`、`parent.turn.id`、`root.turn.id` 和 `initiating.agent.path`。父会话是结构上的所有者；父轮次是触发器，可能属于另一个 agent。它们不保证成对匹配，也不是受支持的 Compliance API join。即使轮次随后失败，完成也会被记录。重复的条目完成会在一个轮次内被抑制；投递保持现有的尽力而为导出器行为，不提供 exactly-once 保证。
 
-`AgentResponseLogger` owns filtering, text preparation, and per-turn deduplication.
-Core supplies completed raw items and step attribution, retaining the logger in
-the existing turn extension data; it does not own response-logging policy.
+`AgentResponseLogger` 负责过滤、文本准备和逐轮去重。Core 提供已完成的原始条目和步骤归属，并将 logger 保留在现有的 turn 扩展数据中；它不负责响应日志策略。
 
-### Guardian assessment logs
+### Guardian 评估日志
 
-Set `otel.log_guardian_assessments = true` with an OTLP HTTP or gRPC log exporter
-to emit `codex.guardian_assessment` once a synchronous Guardian review finishes.
-The default is false. Events include the reviewed conversation, turn, review and
-target item IDs, status, risk level, user authorization and rationale. `outcome`
-is `allow` or `deny` for a completed model assessment and absent for review errors,
-timeouts and cancellations, including fail-closed denials. Low-risk approvals
-may contain the reviewer's generic fallback explanation.
+配合 OTLP HTTP 或 gRPC 日志导出器设置 `otel.log_guardian_assessments = true`，以便在同步 Guardian 评审完成后发出 `codex.guardian_assessment`。默认值为 false。事件包含被评审的会话、轮次、评审和目标条目 ID、状态、风险级别、用户授权以及理由。`outcome` 对于已完成的模型评估为 `allow` 或 `deny`，对于评审错误、超时和取消（包括失败关闭的拒绝）则缺失。低风险批准可能包含评审者的一般性回退说明。
 
-Rationales can contain sensitive content. The exported copy is capped at 65,536
-UTF-8 bytes at a character boundary; `rationale_length` records the original byte
-count and `rationale_truncated` indicates truncation. The log-only target is
-excluded from trace export, local state logs and the feedback log buffer. This
-does not add content to the main model's conversation or grant it log read access.
-Cached V2 approvals do not create a synchronous assessment and are not included.
-Delivery uses the existing best-effort OTLP exporter.
+理由可能包含敏感内容。导出副本在字符边界处限制为 65,536 UTF-8 字节；`rationale_length` 记录原始字节数，`rationale_truncated` 表示是否截断。该仅日志目标被排除在 trace 导出、本地状态日志和反馈日志缓冲区之外。这不会向主模型的对话添加内容，也不会授予其日志读取权限。缓存的 V2 批准不会创建同步评估，因此不包括在内。投递使用现有的尽力而为 OTLP 导出器。
 
-## Metrics (OTLP or in-memory)
+## 指标（OTLP 或内存）
 
-Modes:
+模式：
 
-- OTLP: exports metrics via the OpenTelemetry OTLP exporter (HTTP or gRPC).
-- In-memory: records via `opentelemetry_sdk::metrics::InMemoryMetricExporter` for tests/assertions; call `shutdown()` to flush.
+- OTLP：通过 OpenTelemetry OTLP 导出器（HTTP 或 gRPC）导出指标。
+- 内存：通过 `opentelemetry_sdk::metrics::InMemoryMetricExporter` 记录，用于测试/断言；调用 `shutdown()` 以刷新。
 
-Configured OTLP metrics exporters (HTTP or gRPC) default to delta temporality. Set
-`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative` for backends that require
-cumulative metrics. The values `delta`, `cumulative`, and `lowmemory` are case-insensitive;
-unset, empty, or unrecognized values retain the delta default. This setting does not change
-the built-in Statsig exporter or on-demand runtime snapshots.
+配置的 OTLP 指标导出器（HTTP 或 gRPC）默认使用 delta 时序性。对于需要 cumulative 指标的后端，请设置 `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative`。值 `delta`、`cumulative` 和 `lowmemory` 不区分大小写；未设置、空或无法识别的值保留 delta 默认值。此设置不会改变内置 Statsig 导出器或按需运行时快照。
 
-`codex-otel` also provides `OtelExporter::Statsig`, a shorthand for exporting OTLP/HTTP JSON metrics
-to Statsig using Codex-internal defaults.
+`codex-otel` 还提供 `OtelExporter::Statsig`，它是使用 Codex 内部默认值将 OTLP/HTTP JSON 指标导出到 Statsig 的简写。
 
-Statsig ingestion (OTLP/HTTP JSON) example:
+Statsig 摄取（OTLP/HTTP JSON）示例：
 
 ```rust
 use codex_otel::config::{OtelExporter, OtelHttpProtocol};
@@ -216,7 +151,7 @@ metrics.counter("codex.session_started", 1, &[("source", "tui")])?;
 metrics.histogram("codex.request_latency", 83, &[("route", "chat")])?;
 ```
 
-In-memory (tests):
+内存模式（测试）：
 
 ```rust
 let exporter = InMemoryMetricExporter::default();
@@ -227,43 +162,35 @@ let metrics = MetricsClient::new(MetricsConfig::in_memory(
     exporter.clone(),
 ))?;
 metrics.counter("codex.turns", 1, &[("model", "gpt-5.1")])?;
-metrics.shutdown()?; // flushes in-memory exporter
+metrics.shutdown()?; // 刷新内存导出器
 ```
 
-## WebSocket continuation
+## WebSocket 续传
 
-`codex.websocket.continuation` counts `response.create` send attempts, including
-failed sends. It carries existing session tags plus `mode` (`incremental`/`full`),
-`phase` (`warmup`/`generation`), and `reason`:
+`codex.websocket.continuation` 统计 `response.create` 发送尝试，包括失败的发送。它携带现有会话标签以及 `mode`（`incremental`/`full`）、`phase`（`warmup`/`generation`）和 `reason`：
 
-| Reason                | Meaning                                                                                      |
+| 原因                  | 含义                                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------------- |
-| `incremental`         | Send the previous response ID and new input.                                                 |
-| `no_previous_request` | First request from a fresh client.                                                           |
-| `restored_history`    | First request after loading resumed or forked history.                                       |
-| `connection_closed`   | Full input after observing the previous socket closed.                                       |
-| `other`               | Full input for another reason, such as changed input/settings or unavailable response state. |
+| `incremental`         | 发送上一个 response ID 和新输入。                                                            |
+| `no_previous_request` | 来自全新客户端的首次请求。                                                                   |
+| `restored_history`    | 加载恢复或 fork 的历史后的首次请求。                                                         |
+| `connection_closed`   | 观察到上一个 socket 关闭后发送完整输入。                                                      |
+| `other`               | 因其他原因发送完整输入，例如输入/设置变更或响应状态不可用。                                   |
 
-Per-socket backend metrics label a resend after reconnect as `initial`; this client
-metric retains the first reset reason through reconnect failures and turn boundaries.
-Include warmups (`generate=false`), which can send full input before an incremental
-generation. Closes may be intentional; restored history includes manual resumes/forks.
-This measures client send attempts, not disconnect rates or engine cache reuse.
+每 socket 的后端指标将重连后的重发标记为 `initial`；此客户端指标会跨重连失败和轮次边界保留首次重置原因。包括预热（`generate=false`），它可能在增量生成之前发送完整输入。关闭可能是有意的；恢复的历史包括手动恢复/fork。这衡量的是客户端发送尝试，而不是断开率或引擎缓存复用。
 
-## Trace context
+## Trace 上下文
 
-Trace propagation helpers remain separate from the session event emitter:
+Trace 传播辅助函数与会话事件发射器保持分离：
 
 ```rust
 use codex_otel::current_span_w3c_trace_context;
 use codex_otel::set_parent_from_w3c_trace_context;
 ```
 
-## Shutdown
+## 关闭
 
-- `OtelProvider::shutdown()` stops the OTEL exporter.
-- `SessionTelemetry::shutdown_metrics()` flushes and shuts down the metrics provider.
+- `OtelProvider::shutdown()` 停止 OTEL 导出器。
+- `SessionTelemetry::shutdown_metrics()` 刷新并关闭指标 provider。
 
-Both are optional because drop performs best-effort shutdown, but calling them
-explicitly gives deterministic flushing (or a shutdown error if flushing does
-not complete in time).
+两者都是可选的，因为 drop 会执行尽力而为的关闭，但显式调用它们可获得确定性的刷新（如果没能在限定时间内完成刷新，则返回关闭错误）。

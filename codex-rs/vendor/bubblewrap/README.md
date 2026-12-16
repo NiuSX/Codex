@@ -1,99 +1,56 @@
 Bubblewrap
 ==========
 
-Many container runtime tools like `systemd-nspawn`, `docker`,
-etc. focus on providing infrastructure for system administrators and
-orchestration tools (e.g. Kubernetes) to run containers.
+许多容器运行时工具（如 `systemd-nspawn`、`docker` 等）专注于为系统管理员和编排工具（例如 Kubernetes）提供运行容器的基础设施。
 
-These tools are not suitable to give to unprivileged users, because it
-is trivial to turn such access into a fully privileged root shell
-on the host.
+这些工具不适合提供给非特权用户，因为把这类访问变成宿主机上完全特权的 root shell 是轻而易举的。
 
-User namespaces
+用户命名空间
 ---------------
 
-There is an feature in the Linux kernel called
-[user namespaces](https://www.google.com/search?q=user+namespaces+site%3Ahttps%3A%2F%2Flwn.net)
-which allows unprivileged users to use container features. Bubblewrap uses these to
-build the sandbox, allowing any user to use the tool.
+Linux 内核中有一个称为[用户命名空间](https://www.google.com/search?q=user+namespaces+site%3Ahttps%3A%2F%2Flwn.net)的特性，允许非特权用户使用容器特性。Bubblewrap 利用它来构建沙箱，使任何用户都能使用该工具。
 
-Historically, not all Linux distributions supported (at least by
-default) unprivileged user namespaces, so bubblewrap supports a second
-mode of operation when the binary is setuid root. In that setup
-bubblewrap could be viewed as setuid implementation of a *subset* of
-user namespaces. However, not all features of bubblewrap work in
-this mode.
+从历史上看，并非所有 Linux 发行版都支持（至少默认支持）非特权用户命名空间，因此当二进制文件设置为 setuid root 时，bubblewrap 支持第二种运行模式。在这种配置下，bubblewrap 可以看作是对用户命名空间*子集*的 setuid 实现。然而，bubblewrap 并非所有特性都能在此模式下工作。
 
-However, setuid mode is deprecated, as most recent Linux distributions
-support unprivileged user namespaces, and setuid binaries carry
-significant risks. By default, bubblewrap binaries refuse to work if
-setuid, and you must build explicitly with ` -Dsupport_setuid=true` to
-enable it to work. Later versions of bubblewrap aims to completely
-remove this support.
+不过，setuid 模式已被弃用，因为最近的 Linux 发行版大多支持非特权用户命名空间，而且 setuid 二进制文件带有显著风险。默认情况下，如果 bubblewrap 二进制文件带 setuid 位，它会拒绝工作，必须显式使用 `-Dsupport_setuid=true` 构建才能启用。后续版本的 bubblewrap 计划完全移除这一支持。
 
-The original bubblewrap code existed before user namespaces - it inherits code from
-[xdg-app helper](https://cgit.freedesktop.org/xdg-app/xdg-app/tree/common/xdg-app-helper.c?id=4c3bf179e2e4a2a298cd1db1d045adaf3f564532)
-which in turn distantly derives from
-[linux-user-chroot](https://git.gnome.org/browse/linux-user-chroot).
+最初的 bubblewrap 代码早于用户命名空间出现——它继承自 [xdg-app helper](https://cgit.freedesktop.org/xdg-app/xdg-app/tree/common/xdg-app-helper.c?id=4c3bf179e2e4a2a298cd1db1d045adaf3f564532)，后者又远缘衍生自 [linux-user-chroot](https://git.gnome.org/browse/linux-user-chroot)。
 
-System security
+系统安全
 ---------------
 
-The maintainers of this tool believe that it does not, even when used
-in combination with typical software installed on that distribution,
-allow privilege escalation.  It may increase the ability of a logged
-in user to perform denial of service attacks, however.
+本工具的维护者认为，即使与该发行版上安装的典型软件结合使用，它也不会导致权限提升。不过，它可能会增强已登录用户发起拒绝服务攻击的能力。
 
-In particular, bubblewrap uses `PR_SET_NO_NEW_PRIVS` to turn off
-setuid binaries, which is the [traditional way](https://en.wikipedia.org/wiki/Chroot#Limitations) to get out of things
-like chroots.
+特别是，bubblewrap 使用 `PR_SET_NO_NEW_PRIVS` 来关闭 setuid 二进制文件，这是[传统方式](https://en.wikipedia.org/wiki/Chroot#Limitations)来逃离 chroot 之类环境的手段。
 
-Sandbox security
+沙箱安全
 ----------------
 
-bubblewrap is a tool for constructing sandbox environments.
-bubblewrap is not a complete, ready-made sandbox with a specific security
-policy.
+bubblewrap 是用于构建沙箱环境的工具。bubblewrap 不是具有特定安全策略的完整、现成沙箱。
 
-Some of bubblewrap's use-cases want a security boundary between the sandbox
-and the real system; other use-cases want the ability to change the layout of
-the filesystem for processes inside the sandbox, but do not aim to be a
-security boundary.
-As a result, the level of protection between the sandboxed processes and
-the host system is entirely determined by the arguments passed to
-bubblewrap.
+bubblewrap 的一些用例希望在沙箱与真实系统之间建立安全边界；其他用例则希望改变沙箱内进程的文件系统布局，但并不以安全边界为目标。因此，沙箱进程与宿主机系统之间的保护级别完全取决于传递给 bubblewrap 的参数。
 
-Whatever program constructs the command-line arguments for bubblewrap
-(often a larger framework like Flatpak, libgnome-desktop, sandwine
-or an ad-hoc script) is responsible for defining its own security model,
-and choosing appropriate bubblewrap command-line arguments to implement
-that security model.
+任何为 bubblewrap 构造命令行参数的程序（通常是 Flatpak、libgnome-desktop、sandwine 等更大框架，或临时脚本）都负责定义自己的安全模型，并选择合适的 bubblewrap 命令行参数来实现该安全模型。
 
-Some aspects of sandbox security that require particular care are described
-in the [Limitations](#limitations) section below.
+需要特别留意的沙箱安全方面在下文[限制](#limitations)一节中描述。
 
-Users
+用户
 -----
 
-This program can be shared by all container tools which perform
-non-root operation, such as:
+本程序可与所有执行非 root 操作的容器工具共享，例如：
 
  - [Flatpak](https://www.flatpak.org)
  - [rpm-ostree unprivileged](https://github.com/projectatomic/rpm-ostree/pull/209)
  - [bwrap-oci](https://github.com/projectatomic/bwrap-oci)
 
-We would also like to see this be available in Kubernetes/OpenShift
-clusters.  Having the ability for unprivileged users to use container
-features would make it significantly easier to do interactive
-debugging scenarios and the like.
+我们也希望它能在 Kubernetes/OpenShift 集群中使用。让非特权用户能够使用容器特性，将极大简化交互式调试等场景。
 
-Installation
+安装
 ------------
 
-bubblewrap is available in the package repositories of the most Linux distributions
-and can be installed from there.
+bubblewrap 可在大多数 Linux 发行版的软件包仓库中找到，可以直接安装。
 
-If you need to build bubblewrap from source, you can do this with meson:
+如果需要从源码构建 bubblewrap，可以使用 meson：
 
 ```sh
 meson _builddir
@@ -102,19 +59,12 @@ meson test -C _builddir
 meson install -C _builddir
 ```
 
-Usage
+用法
 -----
 
-bubblewrap works by creating a new, completely empty, mount
-namespace where the root is on a tmpfs that is invisible from the
-host, and will be automatically cleaned up when the last process
-exits. You can then use commandline options to construct the root
-filesystem and process environment and command to run in the
-namespace.
+bubblewrap 的工作方式是创建一个全新的、完全空的挂载命名空间，其根位于一个对宿主机不可见的 tmpfs 上，并会在最后一个进程退出时自动清理。然后你可以使用命令行选项构造根文件系统、进程环境以及要在该命名空间中运行的命令。
 
-There's a larger [demo script](./demos/bubblewrap-shell.sh) in the
-source code, but here's a trimmed down version which runs
-a new shell reusing the host's `/usr`.
+源码中有一个更大的[演示脚本](./demos/bubblewrap-shell.sh)，但下面是一个精简版本，它运行一个新的 shell 并复用宿主机的 `/usr`。
 
 ```
 bwrap \
@@ -127,130 +77,68 @@ bwrap \
     bash
 ```
 
-This is an incomplete example, but useful for purposes of
-illustration.  More often, rather than creating a container using the
-host's filesystem tree, you want to target a chroot.  There, rather
-than creating the symlink `lib64 -> usr/lib64` in the tmpfs, you might
-have already created it in the target rootfs.
+这是一个不完整的示例，但足以说明问题。更常见的情况是，你不想用宿主机的文件系统树创建容器，而是想针对某个 chroot。这时你可能已经在目标 rootfs 中创建了符号链接 `lib64 -> usr/lib64`，而不是在 tmpfs 中创建。
 
-Sandboxing
+沙箱化
 ----------
 
-The goal of bubblewrap is to run an application in a sandbox, where it
-has restricted access to parts of the operating system or user data
-such as the home directory.
+bubblewrap 的目标是在沙箱中运行应用程序，使其对操作系统的某些部分或用户数据（例如主目录）的访问受到限制。
 
-bubblewrap always creates a new mount namespace, and the user can specify
-exactly what parts of the filesystem should be visible in the sandbox.
-Any such directories you specify mounted `nodev` by default, and can be made readonly.
+bubblewrap 总是创建新的挂载命名空间，用户可以精确指定哪些文件系统部分应在沙箱中可见。你指定的任何此类目录默认都以 `nodev` 挂载，并且可以设为只读。
 
-Additionally you can use these kernel features:
+此外，你还可以使用以下内核特性：
 
-User namespaces ([CLONE_NEWUSER](https://linux.die.net/man/2/clone)): This hides all but the current uid and gid from the
-sandbox. You can also change what the value of uid/gid should be in the sandbox.
+用户命名空间（[CLONE_NEWUSER](https://linux.die.net/man/2/clone)）：对沙箱隐藏除当前 uid 和 gid 之外的所有身份。你也可以更改沙箱内 uid/gid 的值。
 
-IPC namespaces ([CLONE_NEWIPC](https://linux.die.net/man/2/clone)): The sandbox will get its own copy of all the
-different forms of IPCs, like SysV shared memory and semaphores.
+IPC 命名空间（[CLONE_NEWIPC](https://linux.die.net/man/2/clone)）：沙箱会获得自己的一份所有不同形式 IPC 的副本，例如 SysV 共享内存和信号量。
 
-PID namespaces ([CLONE_NEWPID](https://linux.die.net/man/2/clone)): The sandbox will not see any processes outside the sandbox. Additionally, bubblewrap will run a trivial pid1 inside your container to handle the requirements of reaping children in the sandbox. This avoids what is known now as the [Docker pid 1 problem](https://blog.phusion.nl/docker-and-the-pid-1-zombie-reaping-problem/).
+PID 命名空间（[CLONE_NEWPID](https://linux.die.net/man/2/clone)）：沙箱看不到沙箱之外的任何进程。此外，bubblewrap 会在容器内运行一个极简的 pid1，以满足在沙箱中回收子进程的需求。这避免了如今所称的 [Docker pid 1 问题](https://blog.phusion.nl/docker-and-the-pid-1-zombie-reaping-problem/)。
 
+网络命名空间（[CLONE_NEWNET](https://linux.die.net/man/2/clone)）：沙箱看不到网络。它拥有自己的网络命名空间，其中只有一个 loopback 设备。
 
-Network namespaces ([CLONE_NEWNET](https://linux.die.net/man/2/clone)): The sandbox will not see the network. Instead it will have its own network namespace with only a loopback device.
+UTS 命名空间（[CLONE_NEWUTS](https://linux.die.net/man/2/clone)）：沙箱拥有自己的主机名。
 
-UTS namespace ([CLONE_NEWUTS](https://linux.die.net/man/2/clone)): The sandbox will have its own hostname.
+Seccomp 过滤器：你可以传入 seccomp 过滤器，限制沙箱中可执行的系统调用。更多信息参见 [Seccomp](https://en.wikipedia.org/wiki/Seccomp)。
 
-Seccomp filters: You can pass in seccomp filters that limit which syscalls can be done in the sandbox. For more information, see [Seccomp](https://en.wikipedia.org/wiki/Seccomp).
-
-Limitations
+限制
 -----------
 
-As noted in the [Sandbox security](#sandbox-security) section above,
-the level of protection between the sandboxed processes and the host system
-is entirely determined by the arguments passed to bubblewrap.
-Some aspects that require special care are noted here.
+如上文[沙箱安全](#sandbox-security)一节所述，沙箱进程与宿主机系统之间的保护级别完全取决于传递给 bubblewrap 的参数。以下列出一些需要特别留意的方面。
 
-- If you are not filtering out `TIOCSTI` commands using seccomp filters,
-argument `--new-session` is needed to protect against out-of-sandbox
-command execution
-(see [CVE-2017-5226](https://github.com/containers/bubblewrap/issues/142)).
+- 如果你不使用 seccomp 过滤器过滤 `TIOCSTI` 命令，则需要参数 `--new-session` 来防止沙箱外命令执行（参见 [CVE-2017-5226](https://github.com/containers/bubblewrap/issues/142)）。
 
-- Everything mounted into the sandbox can potentially be used to escalate
-privileges.
-For example, if you bind a D-Bus socket into the sandbox, it can be used to
-execute commands via systemd. You can use
-[xdg-dbus-proxy](https://github.com/flatpak/xdg-dbus-proxy) to filter
-D-Bus communication.
+- 挂载进沙箱的任何内容都可能被用来提升权限。例如，如果你将一个 D-Bus socket 绑定进沙箱，它可能被用来通过 systemd 执行命令。你可以使用 [xdg-dbus-proxy](https://github.com/flatpak/xdg-dbus-proxy) 过滤 D-Bus 通信。
 
-- Some applications deploy their own sandboxing mechanisms, and these can be
-restricted by the constraints imposed by bubblewrap's sandboxing.
-For example, some web browsers which configure their child proccesses via
-seccomp to not have access to the filesystem. If you limit the syscalls and
-don't allow the seccomp syscall, a browser cannot apply these restrictions.
-Similarly, if these rules were compiled into a file that is not available in
-the sandbox, the browser cannot load these rules from this file and cannot
-apply these restrictions.
+- 某些应用部署了自己的沙箱机制，而这些机制可能受到 bubblewrap 沙箱所施加约束的限制。例如，某些 Web 浏览器通过 seccomp 配置其子进程无法访问文件系统。如果你限制系统调用并且不允许 seccomp 系统调用，浏览器就无法应用这些限制。同样，如果这些规则被编译到一个在沙箱中不可用的文件中，浏览器也无法从该文件加载规则并应用这些限制。
 
-Related project comparison: Firejail
+相关项目比较：Firejail
 ------------------------------------
 
-[Firejail](https://github.com/netblue30/firejail/tree/HEAD/src/firejail)
-is similar to Flatpak before bubblewrap was split out in that it combines
-a setuid tool with a lot of desktop-specific sandboxing features.  For
-example, Firejail knows about Pulseaudio, whereas bubblewrap does not.
+[Firejail](https://github.com/netblue30/firejail/tree/HEAD/src/firejail) 类似于 bubblewrap 拆分出来之前的 Flatpak，因为它将 setuid 工具与大量桌面特有的沙箱特性结合在一起。例如，Firejail 了解 Pulseaudio，而 bubblewrap 不了解。
 
-The bubblewrap authors believe it's much easier to audit a small
-setuid program, and keep features such as Pulseaudio filtering as an
-unprivileged process, as now occurs in Flatpak.
+bubblewrap 的作者认为，审计一个小型 setuid 程序要容易得多，并且像 Pulseaudio 过滤这样的特性应作为非特权进程保留，正如现在 Flatpak 中的做法。
 
-Also, @cgwalters thinks trying to
-[whitelist file paths](https://github.com/netblue30/firejail/blob/37a5a3545ef6d8d03dad8bbd888f53e13274c9e5/src/firejail/fs_whitelist.c#L176)
-is a bad idea given the myriad ways users have to manipulate paths,
-and the myriad ways in which system administrators may configure a
-system.  The bubblewrap approach is to only retain a few specific
-Linux capabilities such as `CAP_SYS_ADMIN`, but to always access the
-filesystem as the invoking uid.  This entirely closes
-[TOCTTOU attacks](https://cwe.mitre.org/data/definitions/367.html) and
-such.
+另外，@cgwalters 认为尝试[白名单文件路径](https://github.com/netblue30/firejail/blob/37a5a3545ef6d8d03dad8bbd888f53e13274c9e5/src/firejail/fs_whitelist.c#L176)是个坏主意，因为用户操纵路径的方式数不胜数，系统管理员配置系统的方式也数不胜数。bubblewrap 的做法是只保留少数特定的 Linux capability（例如 `CAP_SYS_ADMIN`），但始终以调用者的 uid 访问文件系统。这彻底杜绝了 [TOCTTOU 攻击](https://cwe.mitre.org/data/definitions/367.html)之类的问题。
 
-Related project comparison: Sandstorm.io
+相关项目比较：Sandstorm.io
 ----------------------------------------
 
-[Sandstorm.io](https://sandstorm.io/) requires unprivileged user
-namespaces to set up its sandbox, though it could easily be adapted
-to operate in a setuid mode as well. @cgwalters believes their code is
-fairly good, but it could still make sense to unify on bubblewrap.
-However, @kentonv (of Sandstorm) feels that while this makes sense
-in principle, the switching cost outweighs the practical benefits for
-now. This decision could be re-evaluated in the future, but it is not
-being actively pursued today.
+[Sandstorm.io](https://sandstorm.io/) 需要非特权用户命名空间来搭建其沙箱，不过它也很容易改为以 setuid 模式运行。@cgwalters 认为他们的代码相当不错，但统一到 bubblewrap 上仍然可能是有意义的。不过，Sandstorm 的 @kentonv 认为，虽然这在原则上合理，但目前迁移成本超过了实际收益。这个决定将来可以重新评估，但目前没有积极推进。
 
-Related project comparison: runc/binctr
+相关项目比较：runc/binctr
 ----------------------------------------
 
-[runC](https://github.com/opencontainers/runc) is currently working on
-supporting [rootless containers](https://github.com/opencontainers/runc/pull/774),
-without needing `setuid` or any other privileges during installation of
-runC (using unprivileged user namespaces rather than `setuid`),
-creation, and management of containers. However, the standard mode of
-using runC is similar to [systemd nspawn](https://www.freedesktop.org/software/systemd/man/systemd-nspawn.html)
-in that it is tooling intended to be invoked by root.
+[runC](https://github.com/opencontainers/runc) 目前正在致力于支持[无 root 容器](https://github.com/opencontainers/runc/pull/774)，在安装 runC 时不需要 `setuid` 或其他特权（使用非特权用户命名空间而不是 `setuid`），并支持容器的创建和管理。不过，runC 的标准使用方式类似于 [systemd nspawn](https://www.freedesktop.org/software/systemd/man/systemd-nspawn.html)，是供 root 调用的工具。
 
-The bubblewrap authors believe that runc and systemd-nspawn are not
-designed to be made setuid, and are distant from supporting such a mode.
-However with rootless containers, runC will be able to fulfill certain usecases
-that bubblewrap supports (with the added benefit of being a standardised and
-complete OCI runtime).
+bubblewrap 的作者认为 runc 和 systemd-nspawn 并非为 setuid 设计，距离支持这种模式还很远。不过借助无 root 容器，runC 将能够满足 bubblewrap 支持的某些用例（同时还有作为标准化且完整的 OCI 运行时的额外好处）。
 
-[binctr](https://github.com/jfrazelle/binctr) is just a wrapper for
-runC, so inherits all of its design tradeoffs.
+[binctr](https://github.com/jfrazelle/binctr) 只是 runC 的封装，因此继承了它的所有设计权衡。
 
-What's with the name?!
+名字是怎么回事？！
 ----------------------
 
-The name bubblewrap was chosen to convey that this
-tool runs as the parent of the application (so wraps it in some sense) and creates
-a protective layer (the sandbox) around it.
+选择 bubblewrap 这个名字是为了传达：该工具作为应用程序的父进程运行（因此从某种意义上说包裹着它），并在其周围创建保护层（沙箱）。
 
 ![](bubblewrap.jpg)
 
-(Bubblewrap cat by [dancing_stupidity](https://www.flickr.com/photos/27549668@N03/))
+（Bubblewrap 猫由 [dancing_stupidity](https://www.flickr.com/photos/27549668@N03/) 提供）

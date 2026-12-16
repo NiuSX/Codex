@@ -1,81 +1,41 @@
 # codex-mermaid
 
-Standalone, bounded Mermaid text renderer.
-It uses the existing `unicode-width` dependency; no Mermaid runtime or new external
-production dependency is needed.
+独立、有界的 Mermaid 文本渲染器。它使用现有的 `unicode-width` 依赖；不需要 Mermaid 运行时或新的外部生产依赖。
 
-## Supported subsets
+## 支持的子集
 
-| Family                            | Supported syntax                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 类别                              | 支持的语法                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `flowchart`, `graph`              | TD/TB (default), BT, LR, RL; rectangle `[label]`, decision `{label}`, and stadium `([label])` nodes; solid `-->`/`---`/`<-->` and dashed `-.->`/`-.-`/`<-.->` edges; pipe labels and spaced directed infix labels (`-- text -->`, `-. text .->`); `&` fan-out/fan-in, chains, branches, merges, loops; flat named `subgraph title` or `subgraph ID[title]` blocks closed by `end`, including edges between nodes in different groups |
-| `sequenceDiagram`                 | Implicit participants, `participant`/`actor`, aliases, `->`, `->>`, `-->`, `-->>`, `-x`, `--x`, self-messages, `Note over A[,B]`, nested `loop`/`alt`/`opt`/`critical`/`break`, one labeled `else` per `alt`                                                                                                                                                                                                                         |
-| `stateDiagram-v2`, `stateDiagram` | Flat states, `state "label" as ID`, descriptions, directed transitions with optional labels, initial/final `[*]`, direction declarations                                                                                                                                                                                                                                                                                             |
-| `classDiagram`                    | `class ID`, multiline member bodies, `ID : member`, solid/dashed links, association, inheritance, composition, aggregation, dependency, realization, quoted endpoint cardinalities, relationship labels, direction declarations                                                                                                                                                                                                      |
-| `erDiagram`                       | Entities, multiline attribute bodies, `type name [PK, FK, UK] ["comment"]`, all four endpoint cardinalities, identifying/non-identifying relationships, relationship labels, direction declarations                                                                                                                                                                                                                                  |
+| `flowchart`、`graph`              | TD/TB（默认）、BT、LR、RL；矩形 `[label]`、判定 `{label}` 和体育场形 `([label])` 节点；实线 `-->`/`---`/`<-->` 和虚线 `-.->`/`-.-`/`<-.->` 边；管道标签和带空格的定向中缀标签（`-- text -->`、`-. text .->`）；`&` 扇出/扇入、链、分支、合并、循环；扁平的命名 `subgraph title` 或 `subgraph ID[title]` 块，以 `end` 结束，包括不同组内节点之间的边 |
+| `sequenceDiagram`                 | 隐式参与者、`participant`/`actor`、别名、`->`、`->>`、`-->`、`-->>`、`-x`、`--x`、自消息、`Note over A[,B]`、嵌套 `loop`/`alt`/`opt`/`critical`/`break`，每个 `alt` 一个带标签的 `else` |
+| `stateDiagram-v2`、`stateDiagram` | 扁平状态、`state "label" as ID`、描述、带可选标签的有向转换、初始/最终 `[*]`、方向声明 |
+| `classDiagram`                    | `class ID`、多行成员体、`ID : member`、实线/虚线链接、关联、继承、组合、聚合、依赖、实现、带引号的端点基数、关系标签、方向声明 |
+| `erDiagram`                       | 实体、多行属性体、`type name [PK, FK, UK] ["comment"]`、全部四种端点基数、标识/非标识关系、关系标签、方向声明 |
 
-Identifiers are ASCII letters followed by letters, digits, or underscores. Text
-supports ordinary Unicode and CJK. Full-line `%%` comments and
-semicolon-separated statements are supported outside flowchart labels, quoted
-tokens, and class bodies. Sequence quotes are literal text; use newlines between
-class members, whose semicolons remain text. Member/attribute bodies need a
-separate statement for each opening brace, member, and closing brace (for
-example `class Order {` followed by member lines and a final `}`). Class member
-text is retained in one compartment, including visibility, signatures, and
-return types. ER attribute types and names use the identifier grammar above.
+标识符为 ASCII 字母开头，后跟字母、数字或下划线。文本支持普通 Unicode 和 CJK。整行 `%%` 注释和分号分隔语句在 flowchart 标签、引号 token 和 class 体之外受支持。sequence 中的引号是字面文本；class 成员之间使用换行，其分号仍为文本。成员/属性体需要为每个左花括号、成员和右花括号使用单独语句（例如先写 `class Order {`，随后是成员行和最后的 `}`）。class 成员文本保留在一个 compartment 中，包括可见性、签名和返回类型。ER 属性类型和名称使用上述标识符语法。
 
-Flowchart node and edge labels may be enclosed in double quotes. Literal
-ampersands are supported in labels, as is printable punctuation after parsing.
-Quotes protect flowchart label delimiters such as brackets, pipes, and
-semicolons. Flowchart node and edge labels support `<br>`, `<br/>`, and `<br />` as
-line breaks. Other HTML and entity escapes remain unsupported.
+Flowchart 节点和边标签可用双引号括起。标签中支持字面量 & 符号，解析后支持可打印标点。引号可保护 flowchart 标签分隔符，如方括号、管道符和分号。Flowchart 节点和边标签支持 `<br>`、`<br/>` 和 `<br />` 作为换行。其他 HTML 和实体转义仍不支持。
 
-These are explicit subsets, not complete Mermaid compatibility. Compound states,
-nested flowchart subgraphs, edges to subgraph IDs, subgraph-local directions,
-other shapes, sequence activation and parallel fragments,
-styling, front matter, directives, other HTML, escapes, combining/zero-width characters,
-and ligatures with non-additive widths return errors. Callers should retain source
-on any error; the library never returns a partial diagram.
+以上为明确的子集，并非完整的 Mermaid 兼容。复合状态、嵌套 flowchart 子图、指向子图 ID 的边、子图局部方向、其他形状、sequence 激活和平行片段、样式、front matter、指令、其他 HTML、转义、组合/零宽字符以及非可加宽度的连字都会返回错误。发生任何错误时调用方应保留原文；该库绝不返回部分渲染的图。
 
-## Layout and notation
+## 布局与记号
 
-Graph nodes appear in declaration/first-reference order, in the requested direction.
-Each edge gets its own lane and endpoint positions. Crossings use `╪` and never
-join routes. Decisions use `◇` inside a box; stadiums use rounded box corners. Horizontal layouts
-reserve a text gutter for every endpoint, which can make connected graphs wide;
-the caller receives `TooWide` if the complete output does not fit.
+图节点按声明/首次引用顺序、沿请求的方向出现。每条边拥有自己的通道和端点位置。交叉使用 `╪`，且从不合并路由。判定在框内使用 `◇`；体育场形使用圆角矩形。水平布局会为每个端点保留文本槽，这可能使连通图变得很宽；如果完整输出无法容纳，调用方会收到 `TooWide`。
 
-Class links use arrows into the referenced class, `◁`/`△` for inheritance/realization,
-`◆` for composition, and `◇` for aggregation. Endpoint cardinalities appear in
-parentheses next to the appropriate class or entity. ER cardinalities are written
-as `1`, `0..1`, `1..many`, or `0..many`. Solid ER links are identifying; dashed links
-are non-identifying. Class members and ER keys/comments appear verbatim as readable
-text, rather than renderer metadata.
+Class 链接使用指向被引用 class 的箭头，`◁`/`△` 表示继承/实现，`◆` 表示组合，`◇` 表示聚合。端点基数以括号形式显示在相应 class 或实体旁边。ER 基数写作 `1`、`0..1`、`1..many` 或 `0..many`。实线 ER 链接表示标识关系；虚线链接表示非标识关系。Class 成员和 ER 键/注释按可读文本原样显示，而不是渲染器元数据。
 
-Sequence messages retain chronological order. `->>`/`-->>` use `▶`/`◀` arrowheads,
-`->`/`-->` have no arrowhead, and `-x`/`--x` use a cross endpoint. Solid and dashed
-strokes remain distinct. Lifelines crossed by a message use `┼`; this is not a recipient.
-Control fragments have nested frames and explicit branch labels. Notes span their
-named participants. States use separate `● initial` and `◎ final` nodes.
+Sequence 消息保持时间顺序。`->>`/`-->>` 使用 `▶`/`◀` 箭头，`->`/`-->` 无箭头，`-x`/`--x` 使用叉形端点。实线和虚线笔画保持可区分。被消息穿过的生命线使用 `┼`；这不代表接收者。控制片段具有嵌套框架和显式分支标签。备注跨越其命名的参与者。状态使用单独的 `● initial` 和 `◎ final` 节点。
 
-## Limits and evaluation
+## 限制与评估
 
-All inputs are limited to 16 KiB. Graphs allow 16 nodes, 24 edges (after expanding
-`&` groups), and 16 members per node. Each `&` group allows at most 24 node references. Sequences allow 8 participants, 64 events (including fragment boundaries),
-and 4 fragment levels. Labels are limited to 40 display cells per line; identifiers
-are limited to 40 ASCII bytes. Rendered canvases are capped at 65,536 cells,
-independent of the caller's maximum width. The library performs no I/O.
+所有输入限制为 16 KiB。图最多允许 16 个节点、24 条边（展开 `&` 组后）和每个节点 16 个成员。每个 `&` 组最多允许 24 个节点引用。Sequence 最多允许 8 个参与者、64 个事件（包括片段边界）和 4 层片段嵌套。标签每行最多 40 个显示单元；标识符最多 40 个 ASCII 字节。渲染画布上限为 65,536 个单元，与调用方最大宽度无关。该库不执行 I/O。
 
-From `codex-rs`, preview a file, optionally specifying the available width:
+在 `codex-rs` 下，可预览文件，并可选指定可用宽度：
 
 ```sh
 cargo run -p codex-mermaid --example render -- 180 < diagram.mmd
 ```
 
-Run `just test -p codex-mermaid --lib`. Coverage includes complex snapshots for every
-family, relationship endpoints, all ER cardinalities, width/error bounds,
-truncated input, and reconstruction of every edge in all 512 directed three-node
-graphs in each of the four layout directions.
+运行 `just test -p codex-mermaid --lib`。覆盖范围包括每个类别的复杂快照、关系端点、所有 ER 基数、宽度/错误边界、截断输入，以及在四种布局方向下对每个 512 个三节点有向图中每条边的重建。
 
-`render_spans` returns the same layout as lines of semantic `Node`, `Edge`, and
-`Text` spans. Callers apply their own theme; the crate never emits ANSI escapes.
+`render_spans` 返回与行相同的布局，由语义化的 `Node`、`Edge` 和 `Text` span 组成。调用方应用自己的主题；本 crate 从不输出 ANSI 转义序列。

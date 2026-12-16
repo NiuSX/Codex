@@ -1,21 +1,21 @@
 # codex-utils-template
 
-Small, strict string templating for prompt and text assets.
+用于提示词和文本资产的小型、严格的字符串模板引擎。
 
-Supported syntax:
+支持的语法：
 
-- `{{ name }}` placeholder interpolation
-- `{{{{` for a literal `{{`
-- `}}}}` for a literal `}}`
+- `{{ name }}` 占位符插值
+- `{{{{` 表示字面量 `{{`
+- `}}}}` 表示字面量 `}}`
 
-The library is intentionally strict:
+该库有意保持严格：
 
-- parsing fails on malformed placeholders
-- rendering fails on missing values
-- rendering fails on duplicate values
-- rendering fails on extra values not used by the template
+- 占位符格式错误时解析失败
+- 缺少值时渲染失败
+- 存在重复值时渲染失败
+- 存在模板未使用的多余值时渲染失败
 
-## Example
+## 示例
 
 ```rust
 use codex_utils_template::Template;

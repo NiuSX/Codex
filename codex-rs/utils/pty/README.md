@@ -1,23 +1,23 @@
 # codex-utils-pty
 
-Lightweight helpers for spawning interactive processes either under a PTY (pseudo terminal) or regular pipes. The public API is minimal and mirrors both backends so callers can switch based on their needs (e.g., enabling or disabling TTY).
+用于在 PTY（伪终端）或普通管道下启动交互式进程的轻量级辅助工具。公共 API 极小，并对两种后端保持一致，以便调用方按需切换（例如启用或禁用 TTY）。
 
-## API surface
+## API 概览
 
 - `spawn_pty_process(program, args, cwd, env, arg0, size)` → `SpawnedProcess`
 - `spawn_pipe_process(program, args, cwd, env, arg0)` → `SpawnedProcess`
 - `spawn_pipe_process_no_stdin(program, args, cwd, env, arg0)` → `SpawnedProcess`
 - `combine_output_receivers(stdout_rx, stderr_rx)` → `broadcast::Receiver<Vec<u8>>`
-- `conpty_supported()` → `bool` (Windows only; always true elsewhere)
-- `TerminalSize { rows, cols }` selects PTY dimensions in character cells.
-- `ProcessHandle` exposes:
-  - `writer_sender()` → `mpsc::Sender<Vec<u8>>` (stdin)
+- `conpty_supported()` → `bool`（仅 Windows；其他平台恒为 true）
+- `TerminalSize { rows, cols }` 以字符单元指定 PTY 尺寸。
+- `ProcessHandle` 暴露：
+  - `writer_sender()` → `mpsc::Sender<Vec<u8>>`（stdin）
   - `resize(TerminalSize)`
   - `close_stdin()`
-  - `has_exited()`, `exit_code()`, `terminate()`
-- `SpawnedProcess` bundles `session`, `stdout_rx`, `stderr_rx`, and `exit_rx` (oneshot exit code).
+  - `has_exited()`、`exit_code()`、`terminate()`
+- `SpawnedProcess` 捆绑 `session`、`stdout_rx`、`stderr_rx` 和 `exit_rx`（oneshot 退出码）。
 
-## Usage examples
+## 用法示例
 
 ```rust
 use std::collections::HashMap;
@@ -40,7 +40,7 @@ let spawned = spawn_pty_process(
 let writer = spawned.session.writer_sender();
 writer.send(b"exit\n".to_vec()).await?;
 
-// Collect output until the process exits.
+// 收集输出直到进程退出。
 let mut output_rx = combine_output_receivers(spawned.stdout_rx, spawned.stderr_rx);
 let mut collected = Vec::new();
 while let Ok(chunk) = output_rx.try_recv() {
@@ -52,12 +52,12 @@ let exit_code = spawned.exit_rx.await.unwrap_or(-1);
 # });
 ```
 
-Swap in `spawn_pipe_process` for a non-TTY subprocess; the rest of the API stays the same.
-Use `spawn_pipe_process_no_stdin` to force stdin closed (commands that read stdin will see EOF immediately).
+对于非 TTY 子进程，替换为 `spawn_pipe_process`；其余 API 保持不变。
+使用 `spawn_pipe_process_no_stdin` 强制关闭 stdin（读取 stdin 的命令会立即看到 EOF）。
 
-## Tests
+## 测试
 
-Unit tests live in `src/lib.rs` and cover both backends (PTY Python REPL and pipe-based stdin roundtrip). Run with:
+单元测试位于 `src/lib.rs`，覆盖两种后端（PTY Python REPL 和基于管道的 stdin 往返）。运行方式：
 
 ```
 just test -p codex-utils-pty --no-capture

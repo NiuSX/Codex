@@ -1,296 +1,141 @@
-# Managed human command checkpoints
+# 托管人工命令检查点
 
-Managed `requirements.toml` prefix rules with `decision = "prompt-user"` are stable
-in the interactive Codex CLI. A matching command requires a fresh human decision
-before it can run, including when automatic review is enabled. Session and persistent
-approvals cannot satisfy the checkpoint. Rules follow the usual command prefix matching
-semantics, including exact-path precedence and executable mappings.
+带有 `decision = "prompt-user"` 的托管 `requirements.toml` 前缀规则在交互式 Codex CLI 中是稳定的。匹配的命令在运行前需要一次全新的人工决策，即使启用了自动评审也是如此。会话批准和持久批准都不能满足该检查点。规则遵循常规的命令前缀匹配语义，包括精确路径优先级和可执行文件映射。
 
-## App-server integration (experimental)
+## App-server 集成（实验性）
 
-App-server clients supporting this workflow must initialize with `experimentalApi: true`
-and `requiredHumanApproval: true`.
+支持此工作流的 app-server 客户端初始化时必须传入 `experimentalApi: true` 和 `requiredHumanApproval: true`。
 
-The server sends `item/commandExecution/requestApproval` with `kind: "humanCommand"`,
-a unique `approvalId`, and the command to display. Only `accept`, `decline`, and
-`cancel` are valid responses. Only capable clients receive or answer these requests.
-Pending prompts use the normal approval replay flow when a capable client reconnects.
-With no capable connection when approval is requested, the command is rejected.
-Once an approved command starts, normal command execution events report its
-execution item.
+服务器会发送 `item/commandExecution/requestApproval`，包含 `kind: "humanCommand"`、唯一的 `approvalId` 以及要显示的命令。只有 `accept`、`decline` 和 `cancel` 是有效响应。只有具备能力的客户端才会收到或回答这些请求。具备能力的客户端重连时，待处理提示会使用正常的审批回放流程。请求审批时如果没有具备能力的连接，命令会被拒绝。一旦获批准的命令启动，正常命令执行事件会报告其执行条目。
 
-# Thread memory summary (experimental)
+# 线程记忆摘要（实验性）
 
-`thread/memory/read` takes `{threadId}` for a loaded thread and returns
-`{summary}`. Start or resume the thread first. The summary uses that thread's
-resolved memory version, including thread-specific configuration overrides.
-It is `null` when memory use is disabled or the selected summary is missing,
-unreadable, or blank. It never falls back to the other memory version.
+`thread/memory/read` 接受 `{threadId}`（针对已加载线程）并返回 `{summary}`。请先启动或恢复线程。摘要使用该线程解析后的记忆版本，包括线程特定的配置覆盖。当记忆使用被禁用，或所选摘要缺失、不可读或为空白时，它为 `null`。它绝不回退到另一个记忆版本。
 
-# Local history by account
+# 按账户划分的本地历史
 
-Pass `currentAccountOnly: true` on `thread/list` or `thread/search` to scope local
-discovery to the current ChatGPT login. Newly created threads record that discovery
-is account-scoped, and each recorded creator user or account ID must match.
-Threads created before this change and threads without creator IDs stay visible
-across account switches. Resume and revert preserve that distinction; forks are new threads.
-Scoped requests skip candidates whose rollout header cannot be read. API-key
-logins see all local history. Direct access by thread ID remains available.
+在 `thread/list` 或 `thread/search` 上传入 `currentAccountOnly: true`，可将本地发现限定为当前 ChatGPT 登录。新创建的线程会记录其发现是账户作用域的，并且每个记录的创建者用户 ID 或账户 ID 都必须匹配。此变更之前创建的线程以及没有创建者 ID 的线程在账户切换后仍然可见。恢复和回退会保留该区分；fork 是新线程。作用域请求会跳过无法读取 rollout 头的候选。API 密钥登录可以看到所有本地历史。按线程 ID 直接访问仍然可用。
 
-# Streaming thread search (experimental)
+# 流式线程搜索（实验性）
 
-`thread/search` continues to return a single paginated response. Clients that initialize
-with `experimentalApi: true` can instead call `thread/search/stream` with the same params
-(a maximum of 65,536 UTF-8 bytes for the trimmed search term).
-It emits best-effort `thread/search/partial` notifications containing the original
-`requestId` and a small subset of verified results. Partials may be dropped, may fall
-outside the final page, and use stored thread metadata; replace them with the final
-response, which is authoritative for results, ordering, and cursors.
+`thread/search` 继续返回单个分页响应。使用 `experimentalApi: true` 初始化的客户端可以改用 `thread/search/stream`，参数相同（修剪后的搜索词最多 65,536 个 UTF-8 字节）。它会发出尽力而为的 `thread/search/partial` 通知，包含原始 `requestId` 和一小部分已验证结果。部分结果可能被丢弃，可能落在最终页之外，并使用存储的线程元数据；请用最终响应替换它们，最终响应对结果、排序和游标具有权威性。
 
-Send `thread/search/stream/cancel` with `{requestId}` on the same connection to cancel
-the original streaming request. A client can use a UUID string as the search request ID. The cancel RPC has its own ID and returns `{}`; the
-search completes independently with an error if cancellation wins, or may succeed if
-completion races cancellation. Unknown or finished IDs are no-ops. `thread/search/cancel`
-targets only the existing nonstreaming method. A JavaScript client can connect an
-`AbortSignal` listener to the corresponding cancel RPC.
+在同一连接上发送带 `{requestId}` 的 `thread/search/stream/cancel` 以取消原始流式请求。客户端可以使用 UUID 字符串作为搜索请求 ID。取消 RPC 拥有自己的 ID 并返回 `{}`；如果取消获胜，搜索会独立以错误完成，如果完成与取消竞速，也可能成功。未知或已完成的 ID 为无操作。`thread/search/cancel` 仅针对现有的非流式方法。JavaScript 客户端可以将 `AbortSignal` 监听器连接到相应的取消 RPC。
 
-# Thread list ID filters
+# 线程列表 ID 过滤器
 
-`thread/list` accepts `includedThreadIds` to list specific saved threads and
-`excludedThreadIds` to omit them. Each accepts up to 100 thread ID strings.
-Omitting an array or sending null leaves that filter unrestricted. An empty
-inclusion matches nothing. An empty exclusion removes nothing. Invalid IDs
-or more than 100 entries in either array return JSON-RPC error `-32602`.
-Duplicates count toward each bound.
+`thread/list` 接受 `includedThreadIds` 以列出特定的已保存线程，以及 `excludedThreadIds` 以省略它们。每个数组最多接受 100 个线程 ID 字符串。省略数组或发送 null 会使该过滤器不受限制。空的包含列表不匹配任何内容。空的排除列表不移除任何内容。无效 ID 或任一数组超过 100 个条目会返回 JSON-RPC 错误 `-32602`。重复项也计入各自上限。
 
-Both ID filters apply alongside the other list filters, including `currentAccountOnly`,
-before pagination. Pages fill to the requested limit (up to 100) or exhaust the matches.
-Exclusions win when an ID appears in both arrays. Send the same filters with
-each cursor. The regular list sort determines the order of matches.
-The local store uses indexed metadata when an inclusion array is present, even
-when `useStateDbOnly` is false. IDs absent from its index produce no match.
-Older App Servers ignore `includedThreadIds`. Clients that reconcile saved IDs
-must establish server support before treating missing matches as removals.
+两个 ID 过滤器与其他列表过滤器（包括 `currentAccountOnly`）一起在分页前应用。页会填充到请求的上限（最多 100）或耗尽匹配项。当一个 ID 同时出现在两个数组中时，排除优先。每个游标都应发送相同的过滤器。常规列表排序决定匹配项的顺序。
+当存在包含数组时，本地存储使用索引元数据，即使 `useStateDbOnly` 为 false。其索引中不存在的 ID 不会产生匹配。
+较旧的 App Server 会忽略 `includedThreadIds`。对已保存 ID 进行协调的客户端必须先确立服务器支持，然后才能将缺失匹配视为已移除。
 
-DB-only requests (`useStateDbOnly: true`) return JSON-RPC error `-32603`
-when the local state DB cannot serve the query, even for an empty cwd filter.
-Listing also returns `-32603` if the store repeats a cursor while filling a page.
-These errors are not evidence that history is exhausted; callers can retry.
-A successful response with `nextCursor: null` still indicates exhaustion.
-Default scan-and-repair requests retain their filesystem fallback.
+仅 DB 请求（`useStateDbOnly: true`）在本地状态 DB 无法服务查询时返回 JSON-RPC 错误 `-32603`，即使 cwd 过滤器为空也是如此。如果存储在填充页时重复游标，列表也会返回 `-32603`。这些错误不是历史已耗尽的证据；调用方可以重试。`nextCursor: null` 的成功响应仍表示已耗尽。默认的扫描并修复请求保留其文件系统回退。
 
-# Thread section moves
+# 线程分区移动
 
-After a successful `thread/section/move`, the app-server broadcasts
-`thread/section/changed` to its connected clients. The notification carries
-`threadId` and the destination `sectionId`, which is null for a removal.
-Moves within a section also emit this event so clients can refresh its order.
+成功的 `thread/section/move` 之后，app-server 会向已连接客户端广播 `thread/section/changed`。该通知携带 `threadId` 和目标 `sectionId`，移除时为 null。分区内移动也会发出此事件，以便客户端刷新其顺序。
 
-# Shutdown admission errors
+# 关闭准入错误
 
-When graceful shutdown rejects new work, app-server returns JSON-RPC error
-`-32600` with `data: {"reason":"serverShuttingDown"}`. Clients can use the
-reason to distinguish shutdown from other invalid requests.
+当优雅关闭拒绝新工作时，app-server 返回 JSON-RPC 错误 `-32600`，并附带 `data: {"reason":"serverShuttingDown"}`。客户端可以使用该原因将关闭与其他无效请求区分开。
 
-# Thread read state (experimental)
+# 线程读取状态（实验性）
 
-Local durable ordinary user threads expose a `readState` on the
-`thread/read` response. `thread/list` returns `readStates`, a map from eligible
-thread IDs on the returned page to their receipts. Null (or absent on older servers)
-means durable read state is unavailable; a missing map entry means that row is
-ineligible. Ephemeral, not-yet-persisted, service and product-owned threads are
-ineligible. Shared `Thread` objects, including search and lifecycle responses,
-carry no receipts. After start, resume or fork, use `thread/read` to obtain the
-current receipt.
-Each local thread has one receipt, with the same storage ownership as the thread.
+本地持久化的普通用户线程会在 `thread/read` 响应中暴露 `readState`。`thread/list` 返回 `readStates`，即返回页上符合条件的线程 ID 到其回执的映射。null（或在较旧服务器上缺失）表示持久读取状态不可用；缺失的映射条目表示该行不符合条件。临时线程、尚未持久化的线程、服务线程和产品拥有的线程不符合条件。共享的 `Thread` 对象（包括搜索和生命周期响应）不携带回执。启动、恢复或 fork 后，请使用 `thread/read` 获取当前回执。
+每个本地线程有一个回执，其存储所有权与线程相同。
 
-A read state is `{firstUnread, revision}`. `firstUnread` is null when read,
-`{type:"threadStart"}` for an explicit unread mark (even for an empty thread),
-or `{type:"turn", turnId}` for the earliest eligible completed result.
-`revision` is an opaque string, scoped to this thread.
+读取状态为 `{firstUnread, revision}`。`firstUnread` 在读完后为 null，在显式标记未读时为 `{type:"threadStart"}`（即使线程为空），或为最早符合条件的已完成结果的 `{type:"turn", turnId}`。`revision` 是不透明字符串，作用域限于此线程。
 
-Only newly delivered, durable, visible terminal results advance read state,
-before `turn/completed`. Every new result changes the revision, even when an
-older turn remains the first unread position. Reverting a paginated thread
-clears a removed position; explicit thread-start marks survive. Loading snapshots
-never acknowledges activity; empty threads start read and forked history does
-not publish inherited turns as new results.
+只有新投递的、持久的、可见的最终结果会在 `turn/completed` 之前推进读取状态。每个新结果都会改变 revision，即使较旧的轮次仍是最早未读位置。回退分页线程会清除被移除的位置；显式的线程起始标记会保留。加载快照从不确认活动；空线程初始为已读，fork 的历史不会将继承的轮次发布为新结果。
 
-Enabling `initialize.capabilities.experimentalApi` permits updating read state and
-receiving its notifications.
+启用 `initialize.capabilities.experimentalApi` 允许更新读取状态并接收其通知。
 
-`thread/readState/update` takes `{threadId, expectedRevision, operation}`,
-where operation is `{type:"read"}` or `{type:"unread"}`.
-Use the revision of the row or transcript actually seen. An unread edit
-starts at `threadStart`; a read edit clears the position. Both require an
-exact revision match, and both conflicts return `-32600` with
-`{reason:"readStateConflict", readState:<current>}` as error data.
-Do not blindly retry: the original action may precede an unseen result or
-another window's mark. Unavailable threads fail; writes never change recency.
+`thread/readState/update` 接受 `{threadId, expectedRevision, operation}`，其中 operation 为 `{type:"read"}` 或 `{type:"unread"}`。
+使用实际看到的行或 transcript 的 revision。未读编辑从 `threadStart` 开始；已读编辑清除该位置。两者都要求 revision 精确匹配，且冲突时都返回 `-32600`，错误数据为 `{reason:"readStateConflict", readState:<current>}`。
+不要盲目重试：原始操作可能发生在未见结果或另一个窗口的标记之前。不可用线程会失败；写入从不改变最近使用时间。
 
-The server broadcasts `thread/readState/changed` to initialized experimental clients
-whenever a durable receipt changes, including for chats they have not opened. Clients can
-ignore irrelevant thread IDs or suppress the method with `optOutNotificationMethods`.
-Revisions are equality tokens, not clocks: never compare or merge them across
-threads or hosts. When concurrent responses disagree, refresh with `thread/read`.
-Refresh the list after reconnecting to recover changes missed while disconnected.
+每当持久回执发生变化时，服务器都会向已初始化的实验性客户端广播 `thread/readState/changed`，包括它们尚未打开的聊天。客户端可以忽略无关的线程 ID，或通过 `optOutNotificationMethods` 抑制该方法。
+Revision 是相等性 token，不是时钟：绝不要跨线程或主机比较或合并它们。当并发响应不一致时，使用 `thread/read` 刷新。重连后刷新列表以恢复断开期间错过的变更。
 
-# Guardian circuit-breaker errors
+# Guardian 熔断错误
 
-Set `auto_review.circuit_break_action = "strict"` to include `TooManyDenials` in
-`TurnAborted.error` when Guardian reaches its denial limit. App-server exposes it
-as `turn.error.codexErrorInfo = "tooManyDenials"` in notifications and history.
+设置 `auto_review.circuit_break_action = "strict"`，以便 Guardian 达到拒绝上限时在 `TurnAborted.error` 中包含 `TooManyDenials`。App-server 在通知和历史中将其暴露为 `turn.error.codexErrorInfo = "tooManyDenials"`。
 
-The default, `"default"`, leaves this error unset. Both modes preserve the warning,
-denial limit, and interrupted status; neither emits a separate `Error` event.
+默认值 `"default"` 不设置此错误。两种模式都保留警告、拒绝上限和中断状态；两者都不发出单独的 `Error` 事件。
 
-# Model catalog provider requirements
+# 模型目录 provider 要求
 
-`modelProvider/default/set` selects a configured provider for new threads and unscoped model lists.
-Send `{"providerId": "my_gateway"}`. The response uses the same `ConfigWriteResponse` as other config writes.
-An effective selection refreshes the catalog on its next read. Editing the active provider through
-`modelProvider/config/write` also refreshes that snapshot.
+`modelProvider/default/set` 为新线程和未限定作用域的模型列表选择已配置的 provider。
+发送 `{"providerId": "my_gateway"}`。响应使用与其他配置写入相同的 `ConfigWriteResponse`。
+生效的选择会在下次读取时刷新目录。通过 `modelProvider/config/write` 编辑当前 provider 也会刷新该快照。
 
-`model/list` uses the current default when `modelProvider` is omitted. Pass a provider ID to list
-models for a chat that retained its provider after a default change. An unknown selector returns JSON-RPC error
-`-32600` with `data.type = "modelProviderNotConfigured"` and the requested `modelProvider`.
+`model/list` 在省略 `modelProvider` 时使用当前默认值。若要为在默认值变更后仍保留其 provider 的聊天列出模型，请传入 provider ID。未知选择器会返回 JSON-RPC 错误 `-32600`，并带有 `data.type = "modelProviderNotConfigured"` 以及请求的 `modelProvider`。
 
-`model/list` checks its selected provider, and periodic model catalog refreshes check the
-current default provider, against current managed provider requirements. If that provider no longer
-complies, `model/list` returns JSON-RPC error `-32600` asking the client to restart Codex,
-and background refreshes skip the old endpoint. Requirement load failures also block these
-operations. Checks apply even when the catalog is cached.
+`model/list` 会根据当前受管理的 provider 要求检查所选 provider，周期性模型目录刷新也会检查当前默认 provider。如果该 provider 不再符合要求，`model/list` 返回 JSON-RPC 错误 `-32600` 并要求客户端重启 Codex，后台刷新会跳过旧端点。要求加载失败也会阻塞这些操作。即使目录已缓存，检查仍然适用。
 
 # MCP App UI
 
-`mcpToolCall.mcpAppUi` records the invoked descriptor's `resourceUri`
-and explicit `preferredModelDisplayMode` (`inline` or `fullscreen`). Missing or
-unsupported preferences leave `mcpAppUi` unset; `mcpAppResourceUri` retains the URI
-so clients can apply resource display defaults. The
-UI information is preserved in tool-call events and saved history so clients can
-render without waiting for the full MCP catalog.
+`mcpToolCall.mcpAppUi` 记录被调用描述符的 `resourceUri` 和显式 `preferredModelDisplayMode`（`inline` 或 `fullscreen`）。缺失或不支持的偏好会使 `mcpAppUi` 保持未设置；`mcpAppResourceUri` 保留 URI，以便客户端应用资源显示默认值。该 UI 信息保留在工具调用事件和已保存历史中，使客户端无需等待完整 MCP 目录即可渲染。
 
-The field is null for older history and tools that declare widgets only in
-result metadata; clients retain catalog discovery for those calls. Existing
-resource URI fields remain available for older clients.
+对于较旧历史以及仅在结果元数据中声明 widget 的工具，该字段为 null；客户端对这些调用保留目录发现。现有资源 URI 字段仍可供较旧客户端使用。
 
-Clients can pass an optional `_meta` object on `mcpServer/resource/read`.
-The app server forwards its entries to MCP `resources/read`, including reads
-bound to an originating tool call. The keys `x-codex-turn-metadata`, `threadId`,
-and `codex/connectionLease` are reserved for host context on every MCP server. Reads to `codex_apps`
-additionally reserve `connector_id`, `link_id`, and the nested
-`_codex_apps.resource_uri` field for hosted app routing. A request that includes
-a reserved field in `_meta` is rejected before the MCP read is sent.
+客户端可以在 `mcpServer/resource/read` 上传入可选的 `_meta` 对象。app server 会将其条目转发给 MCP `resources/read`，包括绑定到发起工具调用的读取。键 `x-codex-turn-metadata`、`threadId` 和 `codex/connectionLease` 在每个 MCP 服务器上都保留给宿主上下文。对 `codex_apps` 的读取还额外保留 `connector_id`、`link_id` 以及嵌套的 `_codex_apps.resource_uri` 字段用于托管应用路由。在 `_meta` 中包含保留字段的请求会在发送 MCP 读取前被拒绝。
 
-# Initial Daybreak choice (experimental)
+# 初始 Daybreak 选择（实验性）
 
-Persistent threads accept `daybreakEnabled` on `thread/start` with the
-`experimentalApi` opt-in. The response and `thread/started` notification both
-include the initial choice in `thread.daybreakEnabled`. The choice is staged
-with the thread's other initial metadata and saved when the thread is persisted.
-An unused thread is not guaranteed to survive restart. Omitted or null leaves
-the choice unset. Ephemeral threads cannot save it.
-Use `thread/metadata/update` for later changes. This preference does not select
-`turn/start.cyberAccessProgram` or grant access to an access program.
+持久线程在启用 `experimentalApi` 时可于 `thread/start` 接受 `daybreakEnabled`。响应和 `thread/started` 通知都会在 `thread.daybreakEnabled` 中包含初始选择。该选择与线程的其他初始元数据一起暂存，并在线程持久化时保存。未使用的线程不保证在重启后保留。省略或 null 使选择未设置。临时线程无法保存它。
+后续变更请使用 `thread/metadata/update`。此偏好不会选择 `turn/start.cyberAccessProgram`，也不会授予访问计划的权限。
 
-With `experimentalApi`, a client preparing a thread for later use can pass
-`daybreakProgramPropagationEnrolled: false` to `thread/start` to opt that root
-out of Daybreak propagation. A managed requirement to enable propagation takes
-precedence. Omitted, null, or true uses the configured enrollment rule.
-`thread.daybreakProgramPropagationEnrolled` reports actual enrollment for the
-live thread, including in the start response and `thread/started` notification.
-Stored metadata alone yields null. Reusing the same live session preserves its
-enrollment. Starting a new session from storage yields false.
+启用 `experimentalApi` 时，为后续使用准备线程的客户端可以向 `thread/start` 传入 `daybreakProgramPropagationEnrolled: false`，以便让该根线程退出 Daybreak 传播。要求启用传播的托管要求优先。省略、null 或 true 使用已配置的注册规则。
+`thread.daybreakProgramPropagationEnrolled` 报告活动线程的实际注册状态，包括在启动响应和 `thread/started` 通知中。仅存储的元数据会得到 null。复用同一个活动会话会保留其注册状态。从存储启动新会话会得到 false。
 
-# Application network policy
+# 应用网络策略
 
-App-server loads application network policy at startup and existing explicit
-config/account reloads. Local requirements-file edits take effect on
-the next explicit reload or restart. Installing a new policy cancels requests
-that it no longer permits; a failed policy load blocks network traffic.
+App-server 在启动时以及现有显式配置/账户重载时加载应用网络策略。本地 requirements 文件编辑会在下一次显式重载或重启时生效。安装新策略会取消其不再允许的请求；策略加载失败会阻塞网络流量。
 
-Embedded app-server installs the same policy-aware requirements loader for clients
-it constructs. The embedding TUI and exec runtime install the same policy before
-creating their telemetry providers, background HTTP clients, and executor
-connections. TUI worktree cloud loaders retain that shared policy on reload.
+嵌入式 app-server 会为其构造的客户端安装相同的策略感知 requirements 加载器。嵌入的 TUI 和 exec 运行时在创建其遥测 provider、后台 HTTP 客户端和执行器连接之前安装相同策略。TUI worktree 云加载器在重载时保留该共享策略。
 
-# User verification cancellation (experimental)
+# 用户验证取消（实验性）
 
-Local UI clients can cancel a native user-verification RPC by sending
-`userVerification/cancel` with `{requestId}` and the `experimentalApi` opt-in.
-The result is an empty acknowledgment (`{}`). This API does not enable desktop
-verification capability advertisement.
+本地 UI 客户端可以通过发送带 `{requestId}` 且选择启用 `experimentalApi` 的 `userVerification/cancel` 来取消原生用户验证 RPC。结果为空的确认（`{}`）。此 API 不会启用桌面验证能力声明。
 
-`requestId` is the original status, enroll, delete, or verify RPC's string or
-integer ID on the same connection, not the server elicitation ID. Use fresh IDs
-for each operation and a distinct ID for the cancel RPC. Unknown, finished,
-unrelated, and other-connection requests are no-ops.
+`requestId` 是同一连接上原始 status、enroll、delete 或 verify RPC 的字符串或整数 ID，而不是服务器的 elicitation ID。每次操作使用新 ID，并为取消 RPC 使用不同 ID。未知、已完成、无关和其他连接的请求为无操作。
 
-The acknowledgment confirms the cancellation signal without waiting for the OS
-prompt to close. The original RPC completes independently, with
-`cancelled/interrupted` when cancellation prevents completion. Cancellation
-cannot roll back completed effects. It remains effective while a proof waits for
-outbound queue capacity, but cannot retract a response already enqueued.
+确认只表明已收到取消信号，不等待操作系统提示关闭。原始 RPC 独立完成，当取消阻止完成时为 `cancelled/interrupted`。取消无法回滚已完成的效果。当证明等待出站队列容量时取消仍然有效，但无法撤回已经入队的响应。
 
-`biometricType` reports the native method used for that successful signature when known.
-It is `"fingerprint"` for a successful Touch ID protected signing operation and `null`
-when unknown. Older servers omit it. It is context, not an additional signed proof field.
+`biometricType` 在已知时报告该成功签名使用的原生方式。对于成功的 Touch ID 保护签名操作为 `"fingerprint"`，未知时为 `null`。较旧服务器会省略它。它是上下文，不是额外的签名证明字段。
 
-Canceling or resolving an elicitation does not itself stop a separate
-`userVerification/verify` RPC. Clients must cancel that RPC separately and discard
-late proofs after the approval is canceled or resolved. Only one native worker
-runs per app-server; if an OS call remains active after cancellation or timeout,
-subsequent local operations return `failed/providerError` until that worker exits.
+取消或解决 elicitation 本身不会停止单独的 `userVerification/verify` RPC。客户端必须单独取消该 RPC，并在批准被取消或解决后丢弃迟到的证明。每个 app-server 只运行一个原生 worker；如果取消或超时后 OS 调用仍然活跃，之后的本地操作会返回 `failed/providerError`，直到该 worker 退出。
 
-# Hosted Codex Apps MCP protocol
+# 托管 Codex Apps MCP 协议
 
-The host-owned HTTP `codex_apps` server uses Legacy by default in app-server and
-standalone Codex. To discover the 2026-07-28 protocol, set
-`codex_apps_mcp_2026_07_28 = true` under `[features]`, or send a true runtime
-override via `experimentalFeature/enablement/set`. Discovery falls back to Legacy
-when the server does not support it. Explicit config takes precedence.
-The dedicated setting does not apply to third-party HTTP or local `codex_app`
-stdio servers. The existing `mcp_2026_07_28` flag still governs eligible other
-servers, regardless of whether their names or URLs resemble hosted Apps.
-App-server does not persist this selection.
+宿主拥有的 HTTP `codex_apps` 服务器在 app-server 和独立 Codex 中默认使用 Legacy。要发现 2026-07-28 协议，请在 `[features]` 下设置 `codex_apps_mcp_2026_07_28 = true`，或通过 `experimentalFeature/enablement/set` 发送 true 运行时覆盖。服务器不支持时发现会回退到 Legacy。显式配置优先。
+该专用设置不适用于第三方 HTTP 或本地 `codex_app` stdio 服务器。现有的 `mcp_2026_07_28` 标志仍管理其他符合条件的服务器，无论其名称或 URL 是否类似于托管 Apps。
+App-server 不持久化此选择。
 
-## Hosted resource reads
+## 托管资源读取
 
-`mcpServer/resource/read` accepts `target: {connectorId, linkId}` for direct hosted app reads without tool discovery. A string `linkId` selects that account; `null` explicitly requests no-auth access subject to backend policy. Do not infer no-auth access from unknown or synthetic links.
+`mcpServer/resource/read` 接受 `target: {connectorId, linkId}` 用于无需工具发现的直接托管 app 读取。字符串 `linkId` 选择该账户；`null` 显式请求无认证访问，但受后端策略约束。不要从未知或合成链接推断无认证访问。
 
-`originCallId` with `threadId` takes precedence and retains the originating app/account scope. Requests without `target` retain discovery; `connectorId` continues to restrict reads to that connector. Direct targets require backend support for app/account resource reads.
+带有 `threadId` 的 `originCallId` 优先，并保留发起 app/账户作用域。没有 `target` 的请求保留发现；`connectorId` 继续将读取限制到该 connector。直接目标要求后端支持 app/账户资源读取。
 
-# Project trust
+# 项目信任
 
-`thread/start` does not persist project trust for a directory where configuration
-discovery finds no project-root marker, Git checkout, or project-local `.codex`
-directory. Starting a task there does not preapprove project configuration added
-later. Existing trust decisions and permission checks for projects are unchanged.
+`thread/start` 不会为配置发现找不到项目根标记、Git checkout 或项目本地 `.codex` 目录的目录持久化项目信任。在那里启动任务不会预先批准之后添加的项目配置。项目的现有信任决策和权限检查保持不变。
 
-# Review delivery
+# 评审投递
 
-`review/start` runs the review on the supplied thread and returns that same
-`reviewThreadId`. Clients can omit `delivery`, send `null`, or specify `"inline"`.
-Clients that used `"detached"` should call `thread/start` and pass the new thread id
-to `review/start`. To keep the original conversation history with custom review
-instructions, use `thread/fork` followed by `turn/start`.
+`review/start` 在提供的线程上运行评审，并返回相同的 `reviewThreadId`。客户端可以省略 `delivery`、发送 `null` 或指定 `"inline"`。
+使用过 `"detached"` 的客户端应调用 `thread/start`，并将新线程 id 传给 `review/start`。若要使用自定义评审指令保留原始对话历史，请使用 `thread/fork` 然后 `turn/start`。
 
-## Recorded Guardian reviews (experimental)
+## 记录的 Guardian 评审（实验性）
 
-On an idle thread, `thread/guardianReview` assesses the supplied `toolCall`
-without appending or executing it.
+在空闲线程上，`thread/guardianReview` 评估提供的 `toolCall`，而不追加或执行它。
 
-With `features.guardianv3.enabled = true` at app-server startup, use
-`thread/start` to create a fresh root thread with `ephemeral: false` and
-`historyMode: "paginated"`. Inject history with `thread/inject_items`, then
-call `thread/guardianReview` with `threadId` and `toolCall`. V3 waits for
-pending history to be processed before assessing the call. Wait for the verdict
-before injecting another batch on the same thread. V3 rejects `rootEvidence`.
+在 app-server 启动时设置 `features.guardianv3.enabled = true`，使用 `thread/start` 创建全新的根线程，带 `ephemeral: false` 和 `historyMode: "paginated"`。通过 `thread/inject_items` 注入历史，然后用 `threadId` 和 `toolCall` 调用 `thread/guardianReview`。V3 会等待待处理历史被处理后再评估调用。在注入下一批到同一线程前先等待裁决。V3 拒绝 `rootEvidence`。
 
-The worker example below uses the transcript reviewer with Guardian V3 disabled
-at app-server startup. Start a dedicated ephemeral thread and inject the archived
-worker's history with `thread/inject_items`. Supply the action and parent
-messages in the review request.
+下面的 worker 示例使用 transcript 评审器，且在 app-server 启动时禁用 Guardian V3。启动一个专用的临时线程，并用 `thread/inject_items` 注入归档 worker 的历史。在评审请求中提供动作和父消息。
 
 ```json
 {
@@ -313,62 +158,28 @@ messages in the review request.
 }
 ```
 
-Supply bounded root messages in order with role `user` or `assistant`.
-Set both omission flags from the source. The server renders the native root
-section alongside the worker transcript. Send the evidence on every review.
-The reviewer can keep its private history when the evidence is unchanged.
-Changing or omitting the evidence invalidates that history. Parent messages
-never enter the worker history. Check for both
-`usedRootEvidence: true` and the expected `callId` before using the result.
-Older servers may ignore the parent evidence and review only the injected history.
-The result measures the supplied recording under the thread's current policy,
-tool catalog and environment. It grants no permission to execute the call.
-Direct client input to V2 workers remains restricted.
+按顺序提供有界的根消息，角色为 `user` 或 `assistant`。根据来源设置两个缺失标志。服务器会与 worker transcript 一起渲染原生根部分。每次评审都发送该证据。证据未变化时评审器可以保留其私有历史。更改或省略证据会使该历史失效。父消息绝不会进入 worker 历史。使用结果前请检查 `usedRootEvidence: true` 和预期的 `callId`。较旧服务器可能忽略父证据，仅评审注入的历史。结果衡量的是在线程当前策略、工具目录和环境下对所提供的记录的评估。它不授予执行该调用的权限。直接客户端输入到 V2 worker 仍受限。
 
-# Thread removal
+# 线程移除
 
-`thread/archive` and `thread/delete` reject attempts to remove a live internal
-worker with JSON-RPC error `-32600`. The worker's owner controls its shutdown.
-For example, a Guardian reviewer remains available to its parent conversation
-after a client tries to archive or delete it.
+`thread/archive` 和 `thread/delete` 会以 JSON-RPC 错误 `-32600` 拒绝移除活动内部 worker 的尝试。worker 的所有者控制其关闭。例如，即使客户端尝试归档或删除，Guardian 评审器仍可供其父对话使用。
 
-After the owner releases the worker, its saved conversation can be archived or
-deleted normally. Ordinary client-controlled threads keep their existing behavior.
+所有者释放 worker 后，其保存的对话可以正常归档或删除。普通客户端控制的线程保持现有行为。
 
-## Environment information (experimental)
+## 环境信息（实验性）
 
-`environment/info` connects to a configured environment by `environmentId` and
-returns its detected `shell` plus its default `cwd` as a canonical
-environment-native `file:` URI. Connection failures are returned as request
-errors. After connecting, the live metadata request has a 30-second timeout. A
-timeout closes the probed connection and starts normal session recovery without
-retrying the failed request.
+`environment/info` 通过 `environmentId` 连接到已配置环境，并返回其检测到的 `shell` 以及默认 `cwd`（规范的环境原生 `file:` URI）。连接失败会作为请求错误返回。连接后，实时元数据请求有 30 秒超时。超时会关闭被探测的连接并启动正常会话恢复，不重试失败请求。
 
-## User verification (experimental)
+## 用户验证（实验性）
 
-Codex app-server advertises `openai/elicitation.userVerification` to the
-host-owned plugin service for bundled, in-process TUI sessions (`codex-tui`) and
-local stdio desktop sessions (`Codex Desktop`) on devices with supported biometric
-hardware and the `experimentalApi` opt-in. This is an app-server decision,
-independent of whether a key exists; TUI/Desktop/mobile do not advertise this MCP
-capability. Mobile integration requires a separate rollout. Other clients and
-network connections do not receive this mode, even with a recognized client name.
-Before sending verification requests to desktop sessions, deploy a GUI that
-handles the typed verification request, cancellation, and late proofs. The general
-`experimentalApi` opt-in does not identify a compatible GUI version.
+Codex app-server 向宿主拥有的插件服务声明 `openai/elicitation.userVerification`，适用于捆绑的进程内 TUI 会话（`codex-tui`）和本地 stdio 桌面会话（`Codex Desktop`），前提是设备具有受支持的生物识别硬件且选择启用 `experimentalApi`。这是 app-server 的决策，独立于密钥是否存在；TUI/Desktop/移动端不声明此 MCP 能力。移动端集成需要单独的 rollout。其他客户端和网络连接不会收到此模式，即使客户端名称被识别。
+在向桌面会话发送验证请求之前，请部署能处理类型化验证请求、取消和迟到证明的 GUI。通用的 `experimentalApi` 选择不会标识兼容的 GUI 版本。
 
-Native `openai/userVerification` elicitation requests preserve optional `_meta`
-JSON through MCP transport and `mcpServer/elicitation/request`. Clients may use
-this metadata for extension-specific presentation and must continue to accept
-requests without it. Metadata does not change the challenge bytes or the proof
-returned in the acceptance response.
+原生 `openai/userVerification` elicitation 请求会通过 MCP 传输和 `mcpServer/elicitation/request` 保留可选的 `_meta` JSON。客户端可以将此元数据用于扩展特定的展示，并且必须继续接受不带它的请求。元数据不会改变挑战字节或接受响应中返回的证明。
 
-Local UI clients use five methods. They require the existing
-`experimentalApi` opt-in. The local provider reports
-`unavailable/providerUnavailable` on unsupported platforms or without the required
-ChatGPT account identity.
+本地 UI 客户端使用五个方法。它们需要现有的 `experimentalApi` 选择。本地 provider 在不支持的平台上或缺少必需的 ChatGPT 账户身份时报告 `unavailable/providerUnavailable`。
 
-| Method                    | Params                            | Result                                                  |
+| 方法                      | 参数                              | 结果                                                    |
 | ------------------------- | --------------------------------- | ------------------------------------------------------- |
 | `userVerification/status` | `{}`                              | `{credentialId, unavailableReason, unavailableMessage}` |
 | `userVerification/enroll` | `{}`                              | `{credentialId, algorithm?, publicKey?}`                |
@@ -376,164 +187,81 @@ ChatGPT account identity.
 | `userVerification/verify` | `{challenge, title, description}` | `{proof: {credentialId, signature}, biometricType}`     |
 | `userVerification/cancel` | `{requestId}`                     | `{}`                                                    |
 
-Status reads local readiness without prompting or contacting a backend. A null
-`unavailableReason` means local checks passed, not that registration is valid.
-Unsupported platforms and missing account identity are reported in the status
-response's `unavailableReason` field.
-Enrollment creates or reuses the local key and returns its public metadata. The
-`publicKey` is unpadded base64url SPKI-DER; `algorithm` is `ecdsaP256Sha256X962`.
-During the experimental rollout, `algorithm` and `publicKey` are optional for
-compatibility with older app-servers. Current servers populate both fields;
-callers must check that both are present and non-null before backend registration.
-The trusted UI host owns backend registration: obtain an enrollment challenge,
-sign it with `userVerification/verify`, check that the proof's `credentialId`
-matches this response, and submit the public metadata and proof to the backend.
-Local success is not server enrollment. The caller must preserve the authenticated
-account across this flow and reconcile uncertain registration before retrying.
-Deletion removes the local key; the caller owns backend revocation.
-Enrollment and deletion coordinate credential lifecycle; callers do not issue
-separate generate or rotate commands. Identity comes from the authenticated
-account; this API exposes no caller-selected scope.
+Status 读取本地就绪状态，不会提示或联系后端。null 的 `unavailableReason` 表示本地检查通过，而不是注册有效。不支持的平台和缺失的账户身份会在状态响应的 `unavailableReason` 字段中报告。
+注册会创建或复用本地密钥并返回其公共元数据。`publicKey` 是无填充 base64url 的 SPKI-DER；`algorithm` 为 `ecdsaP256Sha256X962`。
+在实验性 rollout 期间，`algorithm` 和 `publicKey` 是可选的，以兼容较旧的 app-server。当前服务器会填充两个字段；调用方在后端注册前必须检查两者都存在且非 null。
+受信任的 UI 宿主负责后端注册：获取注册挑战、用 `userVerification/verify` 签名、检查证明的 `credentialId` 与该响应匹配，并将公共元数据和证明提交到后端。本地成功不是服务器注册。调用方必须在此流程中保留已认证账户，并在重试前协调不确定的注册。
+删除会移除本地密钥；调用方负责后端撤销。
+注册和删除协调凭据生命周期；调用方不需发出单独的生成或轮换命令。身份来自已认证账户；此 API 不暴露调用方选择的作用域。
 
-Verify signs 1–4096 decoded challenge bytes using P-256 ECDSA with SHA-256. The
-challenge and DER signature use unpadded base64url. Title is 1–256 UTF-8 bytes;
-description is at most 4096 bytes. The UI obtains approval for that display
-context before calling. Verify does not require a pending elicitation; a UI with
-its own authenticator can return proof directly in elicitation response content.
-The calling flow owns pending-request checks and discards late proofs.
-Native enroll, delete, and verify accept local stdio and in-process connections.
-WebSocket and remote-control peers must use their own device authenticator;
-status remains available for local readiness. Dropping an embedded RPC, disconnecting,
-or changing authentication cancels its native operation. Responses recheck the
-captured identity after waiting for outbound queue capacity.
-Canceling or resolving an elicitation does not itself stop a separate
-`userVerification/verify` RPC. The GUI must use `userVerification/cancel` to
-cancel that RPC and discard late proofs when an approval is canceled or resolved.
-See [User verification cancellation](#user-verification-cancellation-experimental)
-for request ID and acknowledgment semantics.
-Only one native worker runs per app-server. If an OS call remains active after
-cancellation or timeout, subsequent local operations return `failed/providerError`
-until that worker exits.
+Verify 使用 P-256 ECDSA 和 SHA-256 对 1–4096 个解码后的挑战字节签名。挑战和 DER 签名使用无填充 base64url。Title 为 1–256 个 UTF-8 字节；description 最多 4096 字节。UI 在调用前需获得该展示上下文的批准。Verify 不要求存在待处理 elicitation；拥有自己认证器的 UI 可以直接在 elicitation 响应内容中返回证明。调用流程负责待处理请求检查并丢弃迟到的证明。
+原生 enroll、delete 和 verify 接受本地 stdio 和进程内连接。WebSocket 和 remote-control 对端必须使用自己的设备认证器；status 仍可用于本地就绪检查。丢弃嵌入式 RPC、断开连接或更改认证都会取消其原生操作。响应在等待出站队列容量后会重新检查捕获的身份。
+取消或解决 elicitation 本身不会停止单独的 `userVerification/verify` RPC。当批准被取消或解决时，GUI 必须使用 `userVerification/cancel` 取消该 RPC 并丢弃迟到的证明。请求 ID 和确认语义参见[用户验证取消](#用户验证取消实验性)。
+每个 app-server 只运行一个原生 worker。如果取消或超时后 OS 调用仍然活跃，之后的本地操作会返回 `failed/providerError`，直到该 worker 退出。
 
-Failures use the normal JSON-RPC error envelope with closed `{type, reason}` data:
-`invalidRequest`, `unavailable`, `cancelled`, or `failed`. UI clients branch on
-these values rather than message text. Native diagnostic payloads stay private.
+失败使用正常的 JSON-RPC 错误信封，带有封闭的 `{type, reason}` 数据：`invalidRequest`、`unavailable`、`cancelled` 或 `failed`。UI 客户端根据这些值而非消息文本分支。原生诊断载荷保持私有。
 
-## Local rollout compression
+## 本地 rollout 压缩
 
-The experimental `rollout/compress` method takes no parameters and immediately
-returns `{}` after scheduling one best-effort background pass over the app-server's
-local rollout storage. It does not change `features.local_thread_store_compression`
-or require that startup flag to be enabled. Non-local thread stores do not support
-this method.
+实验性 `rollout/compress` 方法不接受参数，在安排一次对 app-server 本地 rollout 存储的尽力而为后台处理后立即返回 `{}`。它不会改变 `features.local_thread_store_compression`，也不要求启用该启动标志。非本地 thread store 不支持此方法。
 
-The worker retains its existing cold-file checks, maintenance and writer locks,
-concurrency limit, and cooldown. Acknowledgement does not imply completion or that
-any files were compressed; failures are reported through existing logs and metrics.
-There are no progress notifications or cancellation API. Clients sharing this
-Codex home must support compressed rollout files, including shared histories.
+worker 保留其现有的冷文件检查、维护和写入器锁、并发限制以及冷却时间。确认不意味着完成，也不意味着压缩了任何文件；失败通过现有日志和指标报告。没有进度通知或取消 API。共享此 Codex home 的客户端必须支持压缩后的 rollout 文件，包括共享历史。
 
-## Model provider admission
+## 模型 provider 准入
 
-`configRequirements/read` reports `supportsIndependentSpeedModes: true` when
-`features.fast_mode` and `features.ultrafast_mode` independently control Fast and
-Ultra Fast. Older servers omit this field and use Fast mode as a shared speed
-gate. Missing individual feature requirements impose no additional restriction;
-the model catalog still determines which service tiers a model supports.
+当 `features.fast_mode` 和 `features.ultrafast_mode` 独立控制 Fast 和 Ultra Fast 时，`configRequirements/read` 报告 `supportsIndependentSpeedModes: true`。较旧服务器省略此字段，并使用 Fast 模式作为共享速度门。缺失的单独特性要求不施加额外限制；模型目录仍决定模型支持哪些服务层级。
 
-Existing threads retain their provider configuration. Input RPCs reject requests when managed
-`model_provider` or `model_providers` requirements no longer match that configuration, or cannot
-be loaded. This covers turn start/steer, review, compaction, manual queue start, and active goal
-updates. Realtime connections use separate routing configuration and are not checked here.
-Interrupt, realtime stop, and goal pause/clear remain available.
+现有线程保留其 provider 配置。当管理的 `model_provider` 或 `model_providers` 要求与该配置不再匹配，或无法加载时，输入 RPC 会拒绝请求。这涵盖轮次启动/引导、评审、压缩、手动队列启动和活动目标更新。实时连接使用单独的路由配置，此处不检查。中断、实时停止以及目标暂停/清除仍可用。
 
-Resume and input use the thread's saved provider even when a different provider is the default.
-A cold resume resolves the saved provider from configuration. A loaded thread uses its retained
-provider configuration and checks current managed policy before accepting input. The JSON-RPC
-error's `data` contains `modelProviderNotConfigured` for a missing provider or
-`modelProviderPolicyConflict` for a mandatory-policy conflict. Clients can use `thread/read`
-to display history when input is blocked. A resume request that explicitly selects a
-different provider cannot change the thread's saved provider.
+即使另一个 provider 是默认值，恢复和输入也使用线程保存的 provider。
+冷恢复会从配置解析保存的 provider。已加载线程使用其保留的 provider 配置，并在接受输入前检查当前管理策略。JSON-RPC 错误的 `data` 包含 `modelProviderNotConfigured`（provider 缺失）或 `modelProviderPolicyConflict`（强制策略冲突）。当输入被阻塞时，客户端可以使用 `thread/read` 显示历史。显式选择不同 provider 的恢复请求无法更改线程保存的 provider。
 
-## Managed network requirements
+## 托管网络要求
 
-In `requirements.toml`, put shared network constraints directly in `[permissions.network]`,
-alongside `[permissions.filesystem]`:
+在 `requirements.toml` 中，将共享网络约束直接放在 `[permissions.network]` 中，与 `[permissions.filesystem]` 并列：
 
 ```toml
 [permissions.network]
 enabled = true
 ```
 
-Codex reads `[network_proxy]` and its alias `[experimental_network]` as
-`[permissions.network]` within each source before merging managed requirements.
-Choose the merge operation with the domain syntax under either table name:
-`allowed_domains` and `denied_domains` each replace the previous list of that kind.
-A host in both surviving lists is denied, including when a keyed grant appears between the lists. Use `[permissions.network.domains]` (or
-the legacy table's `domains` map) for per-host updates. Source priority decides
-a shared selector; unrelated keyed rules survive a nonempty list replacement.
-A surviving `allowed_domains = []` clears lower managed grants. An empty domain
-map contributes no updates. Neither operation changes `managed_allowed_domains_only`.
-When layering mirrored declarations, use the same domain operation in both copies.
-Use the same network table spelling across sources when specifying Unix socket paths.
-Use at most one top-level spelling per layer.
-If a layer also sets `[permissions.network]`, both tables must describe the same policy.
-`configRequirements/read` returns the result in `requirements.network`.
+在合并托管 requirements 之前，Codex 会在每个来源内将 `[network_proxy]` 及其别名 `[experimental_network]` 视为 `[permissions.network]`。
+在任一表名使用域语法选择合并操作：`allowed_domains` 和 `denied_domains` 各自替换先前同类型的列表。
+同时出现在两个存活列表中的主机会被拒绝，包括当列表之间存在带键授权时。使用 `[permissions.network.domains]`（或旧表中的 `domains` 映射）进行逐主机更新。来源优先级决定共享选择器；无关的带键规则在非空列表替换中保留。
+存活的 `allowed_domains = []` 会清除较低层托管授权。空域映射不贡献任何更新。两种操作都不会改变 `managed_allowed_domains_only`。
+分层镜像声明时，两份副本使用相同的域操作。
+指定 Unix socket 路径时，各来源使用相同的网络表拼写。
+每层最多使用一种顶层拼写。
+如果某层还设置了 `[permissions.network]`，两张表必须描述同一策略。
+`configRequirements/read` 在 `requirements.network` 中返回结果。
 
-In `config.toml`, `[features.network_proxy]` configures the proxy, while
-`[permissions.<profile>.network]` configures a profile's network settings. Managed requirements
-remain separate and override conflicting profile settings. They can start the proxy without
-enabling the feature; feature settings apply only when the feature is enabled.
+在 `config.toml` 中，`[features.network_proxy]` 配置代理，而 `[permissions.<profile>.network]` 配置 profile 的网络设置。托管 requirements 保持独立，并覆盖冲突的 profile 设置。它们可以在不启用特性的情况下启动代理；特性设置仅在启用该特性时适用。
 
-In `requirements.toml`, `network` is reserved, like `filesystem`. Rename any managed profile
-named `network` and update its references before upgrading. An empty `[permissions.network]`
-is rejected because it is indistinguishable from an old empty profile. Omit the table when
-there are no shared network settings. A profile named `network` is still allowed in `config.toml`.
+在 `requirements.toml` 中，`network` 与 `filesystem` 一样是保留名。升级前请重命名任何名为 `network` 的托管 profile 并更新其引用。空的 `[permissions.network]` 会被拒绝，因为它与旧的空 profile 无法区分。没有共享网络设置时请省略该表。在 `config.toml` 中仍允许名为 `network` 的 profile。
 
-Policy publishers must continue using `[experimental_network]` until every client and policy
-validation layer supports the chosen new spelling. Older clients or intermediaries may ignore or
-strip constraints in `[network_proxy]` or `[permissions.network]`; intermediaries may also skip
-host-local validation. This reader change does not migrate or
-version-gate published policy bundles.
+策略发布方必须继续使用 `[experimental_network]`，直到每个客户端和策略校验层都支持所选的新拼写。较旧客户端或中间层可能忽略或剥离 `[network_proxy]` 或 `[permissions.network]` 中的约束；中间层也可能跳过宿主本地校验。此读取器变更不会迁移或对已发布策略 bundle 做版本门控。
 
-# Amazon Bedrock authentication
+# Amazon Bedrock 认证
 
-Bedrock setup and login accept an optional `providerId`: `amazon-bedrock` (Mantle) or
-`amazon-bedrock-runtime`. Omission or `null` selects Mantle for compatibility. If the selected
-provider has `aws.credential_export` configured, setup and login return an error without changing
-configuration or saved credentials. Remove the exporter configuration before selecting another
-credential source. `aws.credential_export` and
-`aws.profile` cannot be configured together.
+Bedrock 设置和登录接受可选的 `providerId`：`amazon-bedrock`（Mantle）或 `amazon-bedrock-runtime`。省略或 `null` 为兼容性选择 Mantle。如果所选 provider 配置了 `aws.credential_export`，设置和登录会返回错误，而不改变配置或保存的凭据。选择另一个凭据来源前请移除导出器配置。`aws.credential_export` 和 `aws.profile` 不能同时配置。
 
-Application network restrictions apply to each AWS credential and region HTTP request and to
-the Bedrock destination. Static access keys with an explicit region need no credential discovery.
-AWS profile `credential_process` commands are run by the AWS SDK; their network traffic is outside
-the application's HTTP policy. Configured credential exporters and AWS reauthentication commands
-require unrestricted application policy; policy revocation cancels their active work.
+应用网络限制适用于每个 AWS 凭据和区域 HTTP 请求以及 Bedrock 目标。带显式区域的静态访问密钥不需要凭据发现。
+AWS profile 的 `credential_process` 命令由 AWS SDK 运行；其网络流量在应用的 HTTP 策略之外。已配置的凭据导出器和 AWS 重新认证命令需要不受限的应用策略；策略撤销会取消其活动工作。
 
-After Bedrock login or setup, clients can call the experimental
-`account/bedrock/checkGovCloudRequirements` with `{}`. The server reloads configuration and
-requirements and returns `{ isGovCloud, shouldWarn }`. An explicitly configured official
-Bedrock endpoint hostname determines the region; with no URL or a custom proxy URL, the check
-resolves the AWS region using the current authentication state. It does not reload saved
-credentials or change login policy.
-For GovCloud, the advisory check requires API-only login and enabled managed application
-network restrictions with an explicit allow entry for the active Bedrock endpoint's domain.
-Non-Bedrock providers and commercial regions return both fields as `false`. Configuration or
-region resolution failures return an RPC error. This check does not block login or certify
-the entire network configuration.
+Bedrock 登录或设置后，客户端可以携带 `{}` 调用实验性 `account/bedrock/checkGovCloudRequirements`。服务器重新加载配置和 requirements，并返回 `{ isGovCloud, shouldWarn }`。显式配置的官方 Bedrock 端点主机名决定区域；没有 URL 或使用自定义代理 URL 时，检查使用当前认证状态解析 AWS 区域。它不会重新加载保存的凭据或更改登录策略。
+对于 GovCloud，建议检查要求仅使用 API 登录、启用托管的应用程序网络限制，并对活动 Bedrock 端点的域有显式允许条目。非 Bedrock provider 和商业区域返回两个字段都为 `false`。配置或区域解析失败返回 RPC 错误。此检查不会阻塞登录或认证整个网络配置。
 
-## Stored thread attachments
+## 存储的线程附件
 
-- `thread/attachment/add` — add a durable resource reference to a stored thread without loading it. Repeated writes with the same attachment type and identity key return the existing attachment.
-- `thread/attachment/list` — list attachments for one stored thread in a cursor-paginated request, including a thread that is not loaded.
-- `thread/attachmentOwner/list` — find stored threads with an exact attachment type and identity key, with cursor pagination and an optional archive filter.
-- `thread/attachment/remove` — remove an attachment by its thread, attachment type, and identity key; returns `{}`.
-- `thread/attachment/updated` — notification broadcast after an attachment is created or removed; contains the thread, attachment identity, attachment id, and operation.
+- `thread/attachment/add` — 向已存储线程添加持久资源引用，无需加载它。使用相同附件类型和身份键的重复写入会返回现有附件。
+- `thread/attachment/list` — 在游标分页请求中列出一个已存储线程的附件，包括未加载的线程。
+- `thread/attachmentOwner/list` — 使用精确附件类型和身份键查找已存储线程，支持游标分页和可选归档过滤器。
+- `thread/attachment/remove` — 按线程、附件类型和身份键移除附件；返回 `{}`。
+- `thread/attachment/updated` — 附件创建或移除后广播的通知；包含线程、附件身份、附件 id 和操作。
 
-### Example: Manage stored thread attachments
+### 示例：管理已存储的线程附件
 
-Attachments record the resources currently associated with a thread, independently of conversation history. Clients can add, remove, and list attachments for one stored thread at a time without resuming those threads. Adding or removing an attachment does not create or delete the underlying resource or rewrite history. An attachment is idempotently identified by its thread, `attachmentType`, and `identityKey`. For pull requests, clients should reuse the canonical application identity `JSON.stringify([canonicalHostname, lowercaseOwner, lowercaseRepository, pullRequestNumber])` so addition and removal agree across surfaces.
+附件记录当前与线程关联的资源，独立于对话历史。客户端可以一次为一个已存储线程添加、移除和列出附件，而无需恢复这些线程。添加或移除附件不会创建或删除底层资源，也不会重写历史。附件通过线程、`attachmentType` 和 `identityKey` 幂等标识。对于 pull request，客户端应复用规范应用身份 `JSON.stringify([canonicalHostname, lowercaseOwner, lowercaseRepository, pullRequestNumber])`，使添加和移除在各界面一致。
 
 ```json
 { "method": "thread/attachment/add", "id": 20, "params": {
@@ -584,430 +312,184 @@ Attachments record the resources currently associated with a thread, independent
 } }
 ```
 
-`thread/attachment/list` accepts one `threadId` and returns at most 100 attachments per page, ordered by creation time and attachment id. Continue with `nextCursor` and the same `threadId` until the cursor is `null`. Each thread can retain up to 100 attachments. Removing an attachment frees a slot for a new attachment.
+`thread/attachment/list` 接受一个 `threadId`，每页最多返回 100 个附件，按创建时间和附件 id 排序。使用 `nextCursor` 和相同的 `threadId` 继续，直到游标为 `null`。每个线程最多可保留 100 个附件。移除附件会为新附件释放一个槽位。
 
-`thread/attachmentOwner/list` performs the reverse lookup: pass `attachmentType` and `identityKey` to get `data: [{threadId, archived}]` and `nextCursor`. Omit `archived` (or pass `null`) to include both active and archived threads; `false` selects active threads and `true` selects archived threads. Use the same identity and archive filter on subsequent cursor pages. The lookup covers only this app-server's configured thread store, not other hosts or stores. Results describe current membership and are not an atomic resource-cleanup check: attachments can change after a lookup.
+`thread/attachmentOwner/list` 执行反向查找：传入 `attachmentType` 和 `identityKey` 获取 `data: [{threadId, archived}]` 和 `nextCursor`。省略 `archived`（或传入 `null`）会同时包含活动线程和归档线程；`false` 选择活动线程，`true` 选择归档线程。后续游标页使用相同身份和归档过滤器。该查找仅覆盖此 app-server 已配置的 thread store，不覆盖其他宿主或存储。结果描述当前成员关系，不是原子资源清理检查：查找后附件可能发生变化。
 
-A non-ephemeral fork copies the source thread's current attachments, even when forking at an earlier turn. The copies have new attachment IDs and creation timestamps, but retain the same resource identities and payloads. Clients use `forkedFromId` on `thread/started` to detect forks and call `thread/attachment/list` with the new thread ID to load their attachments. Fork copying does not emit per-attachment updates; explicit add/remove operations still do. Copying is awaited before publishing the fork, but is best effort: a copy failure is logged and the conversation fork succeeds without attachments. Membership can then change independently on either thread; the referenced resources themselves are not copied. Resuming a fork does not repeat the copy.
+非临时 fork 会复制源线程的当前附件，即使是在较早轮次 fork。副本具有新的附件 ID 和创建时间戳，但保留相同的资源身份和载荷。客户端使用 `thread/started` 上的 `forkedFromId` 检测 fork，并用新线程 ID 调用 `thread/attachment/list` 加载其附件。Fork 复制不会发出逐附件更新；显式添加/移除操作仍会发出。复制在发布 fork 前等待完成，但属于尽力而为：复制失败会记录日志，对话 fork 在没有附件的情况下成功。之后成员关系可以在任一线程上独立变化；被引用的资源本身不会被复制。恢复 fork 不会重复复制。
 
-Attachment creation and deletion requests using the same thread ID are serialized across connections. The requesting client receives its response before the compact update is broadcast, and duplicate creates or absent deletes do not emit updates. Deleting the owning thread removes its attachments under the same lifecycle exclusion; queued attachment mutations then report that the thread was not found.
+使用相同线程 ID 的附件创建和删除请求会跨连接串行化。请求客户端会在紧凑更新广播前收到其响应，重复创建或不存在的删除不发出更新。删除所属线程会在相同的生命周期排除下移除其附件；排队的附件变更随后报告找不到该线程。
 
-# Thread plugin settings
+# 线程插件设置
 
-In `thread/start` config, a named plugin entry such as `"notes@market": {}`
-lists the plugin. Without an explicit `enabled` flag, it inherits the default.
+在 `thread/start` 配置中，具名插件条目（例如 `"notes@market": {}`）会列出该插件。没有显式 `enabled` 标志时，它继承默认值。
 
-In the effective thread config, an empty `plugins._default` means
-`enabled = true`. Omitting `plugins._default` leaves the fallback unset.
+在生效的线程配置中，空的 `plugins._default` 表示 `enabled = true`。省略 `plugins._default` 会使回退值保持未设置。
 
-Plugin summaries returned by `plugin/list`, `plugin/installed`, `plugin/read`,
-and `plugin/share/list` report effective `enabled` state. When
-`plugins._default.enabled` is configured, an explicit
-`plugins."<plugin-name>@<marketplace-name>".enabled` overrides that default;
-a plugin disabled at its source remains disabled. When `_default` is absent,
-an explicit `enabled: false` still disables the plugin without changing its
-installation or account settings. Other plugin settings, including remembered
-tool approvals, inherit the activation default unless `enabled` is explicitly set.
-`plugin/search` retains its discovery behavior: results report `enabled: false`
-while preserving their installation state.
-Remote `plugin/install` still installs a policy-disabled package, but skips MCP and
-Apps authentication setup without writing an `enabled` override.
+`plugin/list`、`plugin/installed`、`plugin/read` 和 `plugin/share/list` 返回的插件摘要报告生效的 `enabled` 状态。当配置了 `plugins._default.enabled` 时，显式的 `plugins."<plugin-name>@<marketplace-name>".enabled` 会覆盖该默认值；在来源处被禁用的插件保持禁用。当 `_default` 缺失时，显式的 `enabled: false` 仍会禁用插件，而不改变其安装或账户设置。其他插件设置（包括记住的工具批准）继承激活默认值，除非显式设置了 `enabled`。
+`plugin/search` 保留其发现行为：结果报告 `enabled: false`，同时保留其安装状态。
+远程 `plugin/install` 仍会安装策略禁用的包，但会跳过 MCP 和 Apps 认证设置，不写入 `enabled` 覆盖。
 
-`thread/settings/update` and `turn/start` accept `disabledPluginIds`, a list of
-`PluginSummary.id` values from `plugin/list`, in the
-`<plugin-name>@<marketplace-name>` format. A supplied list replaces the selection.
-Omission or `null` preserves it, and `[]` clears it.
+`thread/settings/update` 和 `turn/start` 接受 `disabledPluginIds`，即来自 `plugin/list` 的 `PluginSummary.id` 值列表，格式为 `<plugin-name>@<marketplace-name>`。提供的列表会替换当前选择。省略或 `null` 保留它，`[]` 清除它。
 
-Setting a plugin's `enabled` flag to `false` in thread or executor config
-does not by itself hide tools offered independently by Apps. With
-`disabledPluginIds`, Core also hides Apps tools whose connector IDs it can
-associate with an excluded plugin. A connector shared with another enabled
-plugin remains visible unless its canonical owner is excluded.
+在线程或执行器配置中将插件的 `enabled` 标志设为 `false` 本身不会隐藏 Apps 独立提供的工具。通过 `disabledPluginIds`，Core 还会隐藏那些其 connector ID 可被关联到被排除插件的 Apps 工具。与另一个已启用插件共享的 connector 保持可见，除非其规范所有者被排除。
 
-Read the selection from `threadSettings.disabledPluginIds` in
-`thread/settings/updated` notifications, or from `disabledPluginIds` in
-`thread/start`, `thread/resume`, and `thread/fork` responses. Selections persist
-across resume. Forks restore the selection from the history retained at the
-requested fork boundary.
+从 `thread/settings/updated` 通知中的 `threadSettings.disabledPluginIds` 读取选择，或从 `thread/start`、`thread/resume` 和 `thread/fork` 响应中的 `disabledPluginIds` 读取。选择在恢复后持续保留。Fork 从请求的 fork 边界所保留的历史中恢复选择。
 
-# Environment settings
+# 环境设置
 
-`turn/settings/update` can replace the environments used by later steps of the running turn; an already-started step and future turns are unchanged. `thread/settings/update` changes the selection for future turns without affecting the running turn. Both accept the same `environments` list as `turn/start`: omission or `null` keeps the selection, and `[]` clears it. A thread settings request that provides `cwd` without an explicit environment list selects the default environments for that directory. Selected environments inherit the thread's configuration.
+`turn/settings/update` 可以替换运行中轮次后续步骤使用的环境；已开始的步骤和未来轮次不变。`thread/settings/update` 更改未来轮次的选择，不影响运行中的轮次。两者接受与 `turn/start` 相同的 `environments` 列表：省略或 `null` 保留选择，`[]` 清除它。提供 `cwd` 但没有显式环境列表的线程设置请求会为该目录选择默认环境。所选环境继承线程的配置。
 
-`thread/settings/update` returns success after Core accepts the update, including an unchanged selection. Rejections are returned as request errors. `thread/settings/updated` reports effective changes, including the ordered `environments` selection, and is not a per-request acknowledgment. Updating both scopes requires two separate requests; they are not atomic.
+`thread/settings/update` 在 Core 接受更新后返回成功，包括选择未变化的情况。拒绝会作为请求错误返回。`thread/settings/updated` 报告生效的变更，包括有序的 `environments` 选择，它不是逐请求确认。更新两个作用域需要两个单独请求；它们不是原子的。
 
-# Deprecated thread personality setting
+# 已弃用的线程人格设置
 
-`thread/start`, `thread/resume`, `thread/settings/update`, and `turn/start` still
-accept `personality`, but `friendly` and `pragmatic` no longer select a style.
-`model/list` returns `supportsPersonality: false` for every model.
+`thread/start`、`thread/resume`、`thread/settings/update` 和 `turn/start` 仍接受 `personality`，但 `friendly` 和 `pragmatic` 不再选择风格。`model/list` 对每个模型返回 `supportsPersonality: false`。
 
-`none` removes the literal `# Personality` section when Codex prepares
-instructions from the model catalog, for example when starting a thread or
-switching models. Setting `friendly` or `pragmatic` can replace a previous
-`none` setting for that purpose. Changing the setting does not rewrite the
-thread's existing instructions or change explicitly supplied base instructions.
-The old `features.personality` flag is ignored.
+当 Codex 从模型目录准备指令时（例如启动线程或切换模型时），`none` 会移除字面量 `# Personality` 节。为此目的，设置 `friendly` 或 `pragmatic` 可以替换先前的 `none` 设置。更改该设置不会重写线程现有指令，也不会改变显式提供的基础指令。旧的 `features.personality` 标志被忽略。
 
-# MCP server startup
+# MCP 服务器启动
 
-`mcpServer/startupStatus/updated` reports each server's startup state. On
-`ready` or `failed`, `durationMs` gives the elapsed milliseconds for that
-server's startup attempt, even when notifications arrive together. It is null
-when there is no new measurement, including for reused connections, `starting`
-and `cancelled`. Older servers omit the field.
+`mcpServer/startupStatus/updated` 报告每个服务器的启动状态。在 `ready` 或 `failed` 时，`durationMs` 给出该服务器启动尝试的耗时毫秒数，即使通知一起到达。没有新测量值时（包括复用连接、`starting` 和 `cancelled`）为 null。较旧服务器省略该字段。
 
-# MCP server capabilities
+# MCP 服务器能力
 
-`mcpServerStatus/list` returns `serverCapabilities` for each initialized MCP server
-in both `full` and `toolsAndAuthOnly` detail modes, including thread-scoped reads.
-This is the server's advertised MCP capabilities object, including its `extensions`
-map. It is null when the connection has not initialized successfully; capabilities
-are never inferred from tools or copied from a shared catalog cache.
+`mcpServerStatus/list` 在 `full` 和 `toolsAndAuthOnly` 两种详情模式下都为每个已初始化的 MCP 服务器返回 `serverCapabilities`，包括线程作用域读取。这是服务器声明的 MCP 能力对象，包括其 `extensions` 映射。当连接尚未成功初始化时为 null；能力绝不从工具推断，也不从共享目录缓存复制。
 
-Pass `serverName` to discover only that server. With `threadId`, the request
-reuses the thread's current MCP connection and tool catalog after any pending
-runtime refresh; discovery then waits only for that server. Without `threadId`,
-discovery creates a connection for the selected server. An unknown name returns an empty page.
-Omitting `serverName` preserves full-inventory discovery.
+传入 `serverName` 以仅发现该服务器。带 `threadId` 时，请求会在任何待处理的运行时刷新后复用线程当前的 MCP 连接和工具目录；随后发现只等待该服务器。不带 `threadId` 时，发现会为所选服务器创建连接。未知名称返回空页。省略 `serverName` 保留完整清单发现。
 
-# MCP OAuth login
+# MCP OAuth 登录
 
-`mcpServer/oauth/login` only returns HTTP(S) authorization URLs. Authorization
-endpoints with other schemes fail before client registration or URL return.
+`mcpServer/oauth/login` 只返回 HTTP(S) 授权 URL。使用其他 scheme 的授权端点会在客户端注册或 URL 返回前失败。
 
-# Thread rollback
-
-`thread/rollback` has been removed from the API, including its request and response
-types. Requests use the generic unknown-method rejection path. Use `thread/revert`
-for paginated threads instead.
-
-Existing rollouts may contain historical `ThreadRolledBack` events. Their replay
-and migration remain supported so resuming, reading, and forking those threads
-preserves the surviving history. This disk compatibility does not require restoring
-support for new `thread/rollback` requests.
-
-# MCP configuration reload
-
-`config/mcpServer/reload` returns an error when a loaded thread rejects the
-refreshed enterprise policy. The rejected thread retains its previous configuration
-layers with enterprise MCP disabled. Other planned thread refreshes are processed
-before the rejection is reported, so an error does not imply that no changes were
-applied. Correct the policy before retrying the reload.
-
-# Enterprise sign-in
-
-Call `mcpServer/oauth/login` with a directly configured server's `name` and its
-connected `threadId`. Open the returned `authorizationUrl` and match
-`mcpServer/oauthLogin/completed` by `loginId`. Starting another enterprise sign-in
-cancels the previous attempt and waits for its callback listener to close. Use
-`account/login/cancel` to cancel explicitly. Start a fresh session after success to
-use the saved grant.
-
-# Account identity
-
-`account/read` returns a nullable `userId` alongside `account`. For ChatGPT and
-personal access token sessions, this is the canonical ChatGPT user ID from the
-authenticated account metadata, when available. API-only and signed-out sessions
-return `null`. The ID belongs to the same account snapshot as the rest of the
-response. Clients should also accept an absent field from older app servers.
-PAT sessions continue to return no bearer token from `getAuthStatus`.
-
-The experimental `account/voiceSettings/read` method returns the selected ChatGPT voice and the available voice IDs and display names. Pass an ID as `{ "voice": "juniper" }` to `account/voiceSettings/write` to save it. Both methods use the connected app-server's ChatGPT account, including when the client connects to a remote host.
-
-# Selected workspace routing
-
-`account/securitySetup/read` returns an optional backend-owned security reminder for the saved ChatGPT login. A returned notice includes its account and user IDs; clients must discard it after an account change and validate its copy and action URL before rendering. Ineligible, unavailable, and timed-out reads return `notice: null`. Older app-servers may not support this optional read.
-
-The experimental `account/read.workspaceRouting` response field returns the selected ChatGPT workspace's `chatgptAccountId`, resolved HTTPS `backendOrigin`, and backend-provided `accountRoutingOverride`. The routing value is `us`, `us_cr`, or the explicit `NO_CONSTRAINT` value. API-only and signed-out accounts return `null` and do not need `accounts/check`.
-
-App-server discovers routing for saved ChatGPT logins at startup and for new logins or workspace switches. After requirements and routing are ready, it sends the existing `account/updated` notification. Newly initialized connections also receive this notification once saved-workspace routing is ready, including when discovery finished before the connection initialized. This initial notification carries `reason: "workspaceRoutingReady"` when the authenticated owner generation is unchanged. Login, logout, and workspace-switch notifications include `reason: null`. Clients then reread `configRequirements/read` and `account/read`. Saved ChatGPT credentials without a selected workspace ID retain their account information and return `workspaceRouting: null`; app-server does not guess a workspace from the backend's default account. Discovery failures for a selected workspace, including missing or null fields from older backends, return an `account/read` error. They never produce a successful unrestricted result. A later read retries failed discovery. Logout clears the cached routing, and results from earlier authentication owners are discarded. Token refreshes for the same known user and workspace invalidate cached routing without cancelling discovery or failing sign-in. Configuration is reloaded after discovery; a changed backend, model provider, or required backend rejects the result so the next read discovers against current configuration. Account notifications recheck the auth owner generation after waiting for outbound queue capacity. Superseded sign-in attempts emit a failed `account/login/completed` event instead of silently dropping completion. Notifications remain snapshots: clients reread current account and requirements state rather than treating a queued notification as authorization.
-
-Routing compares origins by scheme, host, and effective port, ignoring API paths. A required
-`chatgpt_base_url` must match discovery; if neither provides an origin, `NO_CONSTRAINT` uses the
-configured base URL.
-
-Responses HTTP (including compaction) and WebSockets wait for discovery and preserve API paths.
-Guardian v2 classifier HTTP and pooled WebSockets use the same routing.
-HTTP redirects are rejected. `us` and `us_cr` set `X-OpenAI-Account-Routing-Override`;
-`NO_CONSTRAINT` omits it.
-
-API-key and explicitly external-auth providers bypass discovery. Custom ChatGPT-auth destinations
-require discovery before being treated as independent. Changing a workspace-bound thread's
-bootstrap origin requires a new thread.
-
-## Windows sandbox implementation selection
-
-`windowsSandbox/setupStart` applies only to the legacy `elevated` and
-`unelevated` backends. `windowsSandbox/readiness` reports `ready` when MXC is
-selected so clients do not offer legacy setup. The
-`allowedWindowsSandboxImplementations` requirement governs only the legacy
-backends and does not restrict MXC. Its `mxc` enum member is retained for wire
-compatibility but is not emitted. Non-Windows hosts report `notConfigured`.
-
-MXC uses the standard `command/exec` streaming and process-control path, including
-ConPTY when `tty` is enabled. The buffered legacy Windows sandbox restrictions on
-process control and custom output caps do not apply to MXC.
-
-### Gateway OAuth sign-in
-
-A provider can obtain its gateway token through browser OAuth or a credential
-export command. Clients with a gateway sign-in UI set
-`initialize.capabilities.explicitGatewayOauth: true`, complete initialization, and
-successfully call `account/gatewayOAuth/read` before sending authenticated requests,
-including startup `model/list` and inference requests. Repeat this probe on each
-new connection. A successful `initialize` alone does not confirm support: older
-servers can ignore the unknown capability and retain automatic browser login.
-
-Support for `account/gatewayOAuth/read` and `explicitGatewayOauth` is introduced
-together, so a successful read confirms support even when `required` is `false`
-or `status` is `notReady`. The returned status determines whether sign-in is needed;
-it is separate from the capability check. If the probe fails because the method is
-unsupported, require a server upgrade. Other errors and timeouts also leave
-authenticated requests blocked until a probe succeeds; do not silently fall back
-to automatic login.
-
-With explicit login enabled, app-server refreshes existing credentials, but only the
-`account/gatewayOAuth/login` RPC starts browser authorization. Requests needing
-sign-in fail promptly so the client can offer that flow.
-
-Configure `[model_providers.<id>.gateway_oauth.credential_export]` to obtain the
-gateway access token from a command on first use. Set `command`, optional `args`,
-and optional `timeout_ms` (default 30000). The command prints one access token to
-stdout. Codex caches it in memory and applies the configured gateway header or
-cookie. Choose either `credential_export` or OAuth settings such as
-`authorization_url`, `token_url`, and `client_id`. If the command fails,
-the request returns the export error. Use direct
-inference and catalog URLs because command credentials require same-origin catalog
-access and reject HTTP redirects. After an inference HTTP 401 or a rejected
-WebSocket upgrade with status 401, Codex clears the cached export and reruns
-the command once for the retry.
-
-Clients that omit the capability or set it to `false`, including the TUI, retain
-automatic browser authorization after initialization. Startup credential reads
-cannot open a browser before initialization. Explicit opt-in is shared by gateway
-managers using the same home and network configuration within the process and
-cannot be undone by a later connection that omits the capability.
-
-- `account/gatewayOAuth/read` returns the selected `providerId`,
-  `providerName`, `required`, `supportsDeviceAuth`, `status`, and `error`. `required` indicates that this
-  provider uses gateway OAuth, including when already signed in. With a credential
-  exporter, `required` is false and `status` is null. This read does not refresh
-  tokens or open a browser. `supportsDeviceAuth` means a
-  device authorization endpoint is configured. Older servers omit this field.
-  `notReady` means credentials are not ready. `succeeded` means saved credentials
-  are locally usable, not that a gateway request has been verified. Reads observe
-  usable replacement credentials saved by another process sharing the same home.
-- `account/gatewayOAuth/login` starts browser authorization and returns
-  `{"prompt": null}` after saving the credential. Providers requiring OpenAI
-  authentication need a primary account first. A second login request fails
-  while a login is active.
-  The initiating connection receives a `started` notification with `authUrl`; the
-  client must open that URL in a browser that can reach the server callback port.
-  Pass `deviceAuth: true` to use device authorization. If the saved credential
-  can be reused or refreshed, `prompt` is null. Otherwise it returns a
-  `prompt` with `verificationUrl`, `userCode`, and `loginId` before approval.
-  The initiating connection receives `account/gatewayOAuth/changed` with that
-  login ID when the attempt succeeds or fails. Login requires the connection
-  to accept these notifications.
-- `account/gatewayOAuth/cancel` cancels the calling connection's login and returns
-  `{}` after the active login releases its slot, so the client can immediately
-  start another login. Closing that connection also cancels its login and releases
-  the callback listener. Cancellation makes the pending login request fail.
-- `account/gatewayOAuth/changed` reports `notReady`, `started`, `succeeded`, or
-  `failed`, with an optional `error`. Notifications identify each configured
-  provider sharing the changed gateway credential, even when it is not the current
-  default. Clients can read readiness when connecting and after
-  changing configuration. Notifications follow the standard per-connection
-  `optOutNotificationMethods` setting.
-  These payloads never contain access tokens, refresh tokens, or the device grant credential.
-
-Read and login accept an optional `modelProvider`, for example
-`{"modelProvider": "my_gateway"}`. Omitted params, null params, and an omitted or
-null selector use the current provider. An explicit selector uses the provider definitions
-loaded at startup and is checked against current managed provider policy before
-credentials are read. Unknown or forbidden providers return an error instead of
-falling back to the current provider. Login keeps the selected provider for the
-entire attempt, even if the default changes. Cancel takes no params and cancels
-the calling connection's active login, regardless of its provider.
-Status notifications include `providerId`. During browser sign-in, inference
-requests fail promptly and can be retried when sign-in succeeds.
-
-`model/list` also checks gateway authentication before returning cached models.
-If authentication fails and the catalog's provider differs from the current configuration,
-it asks the client to restart Codex so the catalog and gateway sign-in use the same provider.
-
-## Application network policy
-
-Application policy uses the same managed TOML merge as agent-network requirements:
-higher-priority layers override conflicting values, including `enabled` and each
-domain permission, while non-conflicting domain entries are retained. Omitted
-values inherit from lower layers. After merging, a present network block defaults
-to `enabled = true` and an empty domain map, meaning no external destinations are
-allowed. An effective `enabled = false` disables application destination policy.
-Domain keys are exact ASCII names, normalized to lowercase without a trailing dot
-before merging; wildcards, URLs, ports, invalid permissions, and duplicate
-normalized names are rejected.
-App-server enforces these rules for its HTTP and WebSocket traffic before route
-resolution or connection work, including redirects and reused clients. An allow
-entry permits only HTTPS or WSS to that exact host. Agent-network requirements
-remain separate in `network`.
-
-App-server reloads effective requirements on explicit config or account reloads.
-Local changes or read failures discovered on reload revoke active requests;
-unchanged requirements preserve them. Failed policy loads block traffic until
-requirements load successfully. Invalid request or project configuration does not
-revoke unrelated traffic. Account changes revoke
-outstanding requests and clients retaining the previous account's authorization.
-Policy updates also stop active requests to newly denied destinations. Narrow
-authentication and requirements-discovery clients use local requirements and
-exact endpoint URLs while workspace policy is loading. API-key-only deployments
-do not discover ChatGPT workspace requirements.
-
-SDK transports without destination enforcement, including OTLP exporters and AWS
-credential discovery/signing, are disabled while restrictions apply. Supported
-HTTP, WebSocket, and code-mode gRPC requests use the shared destination checks.
-User-directed Git, SSH, shell, and other subprocess traffic retain their existing
-execution and sandbox policies.
-
-### Configuration server sign-in during startup
-
-`codex app-server --print-startup-config` reads requirements without starting
-the app server. If a required configuration server uses OAuth and needs a new
-grant, the command exits with an error whose `data` contains
-`"reason": "configServer"` and `"action": "configServerLogin"`.
-
-To share OAuth discovery across startup and sign-in, start
-`codex app-server --startup-oauth` and send
-`{"id":0,"method":"configRequirements/read"}`. The result is the usual
-requirements response with an additional `appServerVersion` field. The helper
-performs the same validation and reports the same errors as
-`--print-startup-config`.
-
-This dedicated stdio connection accepts one JSON request per line without an
-initialize handshake. Each reply echoes the string or integer request ID.
-If the read reports `configServerLogin`, keep the connection open.
-
-1. After the user chooses Sign in, send
-   `{"id":1,"method":"account/gatewayOAuth/login","params":{"target":{"kind":"configServer"}}}`.
-   The helper resolves the target from local managed requirements.
-2. On this pipe, `account/gatewayOAuth/changed` sends the browser handoff with
-   `{"target":{"kind":"configServer"},"status":"started","authUrl":"..."}`.
-   Open that URL on the user's desktop. Rust handles the callback, token exchange,
-   and credential storage.
-3. The original login request stays pending and returns `{"prompt":null}` on
-   success, or an error on failure. To cancel, send
-   `{"id":2,"method":"account/gatewayOAuth/cancel"}`. Closing stdin also ends the
-   pending attempt.
-4. On success, send `configRequirements/read` again on the same pipe. The
-   helper reloads policy with the saved credentials and reuses OAuth discovery
-   if the server and proxy settings still match. Close the pipe and continue
-   only after validating the requirements. Older clients can still use the
-   one-shot command before and after sign-in.
-
-# Item history anchors
-
-Live notifications and turn history return the same `ThreadItem`. Each item has
-`startedAtMs` and `completedAtMs` beside `type` and `id`. Each timestamp is in
-Unix milliseconds, or `null` when the producer has not recorded it. Clients
-reading older servers may also encounter items that omit these fields.
-
-`thread/items/list` accepts an optional nullable `cursor`: either an opaque string
-from a previous response or an item anchor such as
-`{"type":"item","itemId":"item-123"}`. An item anchor resumes exclusively after
-that item in the requested pagination order: ascending (the default) returns newer
-items, and descending returns older items. It requires a non-empty `turnId`;
-otherwise the request returns invalid params (`-32602`) with
-`turnId is required when cursor is an item anchor`.
-The item must belong to that turn in the thread's visible history. Empty, unknown,
-and out-of-scope item IDs return invalid params (`-32602`) with
-`cursor.itemId does not identify an item in the requested history scope`.
-Omitted or null cursors preserve normal first-page behavior. Continue anchored
-pages with the returned opaque string `nextCursor`; response fields and
-`backwardsCursor` semantics are unchanged.
-
-Experimental clients can request `"deferOutput": {"commandExecution": true, "mcpToolCall": true}`
-with a `turnId`. Each option applies independently to items with a recorded
-completion time and defaults to false. The server ignores unknown options.
-
-- `commandExecution` returns `item.aggregatedOutput: null` for a successful command with
-  exit code zero and nonempty saved output.
-- `mcpToolCall` returns `item.result.content: []` for a successful tool call with
-  nonempty output made up entirely of plain, unannotated text blocks. Calls with
-  an app resource URI or UI, result metadata, structured content, non-text blocks, or
-  text beginning with a JSON object, array, or Markdown fence retain the full result.
-  Connector identity stays on the item when its output is deferred.
-  The built-in `codex_app` server also keeps its results inline because Desktop
-  renders those calls as native tools, including terminal reads.
-
-Both forms set `outputDeferred: true`. Use `thread/items/read` with the turn
-and item ID to retrieve the saved output. For MCP results over the 64 KiB
-history limit, this returns the bounded preview saved at completion.
-
-## Workspace switching (experimental)
-
-For a managed ChatGPT login, `accountSession/list` returns an opaque
-`sessionId` for that login and its selected workspace. Set
-`refreshWorkspaceMetadata` to fetch the user's memberships.
-
-Call `accountSession/switch` with that `sessionId` and the target workspace's
-`accountId`. Core checks the membership, stops loaded threads, exchanges the
-session token and validates the new workspace's routing. Clients receive
-`thread/closed` for unloaded threads and `account/updated` after a successful
-switch. Selecting the current workspace leaves its threads running.
-
-The server remembers the selected workspace on refresh. If routing validation
-fails, Core attempts to restore the previous workspace while the same credentials
-are still current.
-
-Clients that can open a browser may pass `allowBrowserLogin: true`. If the
-workspace requires SSO, the response contains `loginId` and `authUrl`. Open
-that URL and wait for `account/login/completed`. The browser can reuse an
-existing SSO session. Core accepts the callback only for the requesting login
-and target workspace. Cancel through `account/login/cancel` to keep the current
-workspace. Government workspaces require a separate sign-in.
-
-# Model provider configuration
-
-Use `modelProvider/list` with `{}` to list OpenAI and providers explicitly defined
-under `[model_providers.<id>]` in the effective configuration, including requirements.
-Clients can filter the complete list by `settings.type === "customGateway"`.
-`defaultProviderId` reports the selected default even if it has no provider table.
-`canChangeDefault` accounts for required selection and higher-precedence overrides.
-
-Every entry contains `id`, `name`, `canEdit`, `baseUrl`, and `settings`.
-The shared `baseUrl` includes a configured endpoint override, including for
-Bedrock and GCP. It is null if unset or unsuitable for display.
-The `settings.type` field selects the provider-specific fields.
-
-- `openai` has no additional settings.
-- `bedrock` contains `profile` and `region` for either Bedrock provider.
-- `gcp` contains `projectId`, `location`, and `credentialFile`. The last field
-  is a path on the server host.
-- `customGateway` contains an `auth` object. Mode `none` has no other fields.
-  Mode `environmentVariable` includes the variable name in `envKey`. Mode
-  `externallyConfigured` includes a nullable `envKey` and indicates that the
-  gateway form cannot fully represent the authentication. Preserve this
-  authentication when editing other fields.
-
-Settings include inherited values and use null for unset nullable fields.
-Credential values are never resolved.
-
-`canEdit` indicates that at least one supported configuration field can be changed
-in the active user layer. Supported built-in fields are AWS profile/region for
-Bedrock and project/location/credential file for GCP. Custom providers support
-name, URL, and environment-variable authentication where applicable. Individual
-writes still require validation. Lower-precedence definitions can be overridden;
-required definitions are read-only. Both capabilities are false when user
-configuration is ignored. The flag does not establish credential validity or
-whether a setup flow that also selects a default provider will succeed.
-`account/bedrock/setup` selects Mantle by default; pass `providerId: "amazon-bedrock-runtime"`
-to select Runtime. Direct edits must use the selected provider's configuration paths.
-
-Use `modelProvider/config/write` with a tagged `settings` patch. To create a
-custom gateway, send `type: "customGateway"`, `name`, and `baseUrl`. Omit
-`providerId` or pass null to allocate an ID. To edit an existing gateway,
-include its ID inside `settings`.
+# 线程回滚
+
+`thread/rollback` 已从 API 移除，包括其请求和响应类型。请求使用通用的未知方法拒绝路径。分页线程请改用 `thread/revert`。
+
+现有 rollout 可能包含历史 `ThreadRolledBack` 事件。它们的回放和迁移仍受支持，以便恢复、读取和 fork 这些线程时保留幸存历史。这种磁盘兼容性不需要恢复对新 `thread/rollback` 请求的支持。
+
+# MCP 配置重载
+
+当已加载线程拒绝刷新后的企业策略时，`config/mcpServer/reload` 返回错误。被拒绝的线程保留其先前配置层并在其中禁用企业 MCP。其他计划中的线程刷新会在报告拒绝前处理，因此错误并不意味着没有应用变更。请在重试重载前修正策略。
+
+# 企业登录
+
+使用直接配置的服务器的 `name` 及其已连接的 `threadId` 调用 `mcpServer/oauth/login`。打开返回的 `authorizationUrl`，并按 `loginId` 匹配 `mcpServer/oauthLogin/completed`。开始另一个企业登录会取消先前的尝试，并等待其回调监听器关闭。使用 `account/login/cancel` 显式取消。成功后启动新会话以使用已保存的授权。
+
+# 账户身份
+
+`account/read` 在 `account` 旁边返回可空的 `userId`。对于 ChatGPT 和个人访问令牌会话，这是来自已认证账户元数据的规范 ChatGPT 用户 ID（如果可用）。仅 API 和已登出会话返回 `null`。该 ID 与响应其余部分属于同一账户快照。客户端还应接受较旧 app server 缺失该字段。PAT 会话继续从 `getAuthStatus` 返回不带 bearer token 的结果。
+
+实验性 `account/voiceSettings/read` 方法返回选定的 ChatGPT 语音以及可用的语音 ID 和显示名称。向 `account/voiceSettings/write` 传入 ID（如 `{ "voice": "juniper" }`）以保存它。两个方法都使用已连接 app-server 的 ChatGPT 账户，包括客户端连接到远程主机时。
+
+# 选定工作区路由
+
+`account/securitySetup/read` 为保存的 ChatGPT 登录返回可选的、由后端拥有的安全提醒。返回的 notice 包含其账户和用户 ID；客户端必须在账户变更后丢弃它，并在渲染前校验其文案和操作 URL。不符合条件、不可用和超时的读取返回 `notice: null`。较旧的 app-server 可能不支持此可选读取。
+
+实验性 `account/read.workspaceRouting` 响应字段返回所选 ChatGPT 工作区的 `chatgptAccountId`、解析后的 HTTPS `backendOrigin` 以及后端提供的 `accountRoutingOverride`。路由值为 `us`、`us_cr` 或显式的 `NO_CONSTRAINT` 值。仅 API 和已登出账户返回 `null`，无需 `accounts/check`。
+
+App-server 在启动时为保存的 ChatGPT 登录发现路由，并在新登录或工作区切换时发现。在 requirements 和路由就绪后，它会发送现有的 `account/updated` 通知。新初始化的连接也会在保存的工作区路由就绪后收到此通知，包括发现已在连接初始化前完成的情况。当已认证所有者代际未变化时，此初始通知携带 `reason: "workspaceRoutingReady"`。登录、登出和工作区切换通知携带 `reason: null`。客户端随后重新读取 `configRequirements/read` 和 `account/read`。没有选定工作区 ID 的保存 ChatGPT 凭据保留其账户信息并返回 `workspaceRouting: null`；app-server 不会从后端的默认账户猜测工作区。对选定工作区的发现失败（包括较旧后端缺失或 null 字段）会返回 `account/read` 错误。它们绝不会产生成功的无限制结果。后续读取会重试失败的发现。登出会清除缓存的路由，且来自较早认证所有者的结果会被丢弃。同一已知用户和工作区的令牌刷新会使缓存路由失效，但不会取消发现或导致登录失败。发现后会重新加载配置；变更的后端、模型 provider 或必需后端会拒绝结果，以便下一次读取针对当前配置进行发现。账户通知在等待出站队列容量后会重新检查认证所有者代际。被取代的登录尝试会发出失败的 `account/login/completed` 事件，而不是静默丢弃完成。通知保持为快照：客户端重新读取当前账户和 requirements 状态，而不是将排队的通知视为授权。
+
+路由按 scheme、host 和有效端口比较 origin，忽略 API 路径。必需的 `chatgpt_base_url` 必须与发现匹配；如果两者都未提供 origin，`NO_CONSTRAINT` 使用配置的 base URL。
+
+Responses HTTP（包括压缩）和 WebSocket 会等待发现并保留 API 路径。Guardian v2 分类器 HTTP 和池化 WebSocket 使用相同路由。HTTP 重定向会被拒绝。`us` 和 `us_cr` 设置 `X-OpenAI-Account-Routing-Override`；`NO_CONSTRAINT` 省略它。
+
+API 密钥和显式外部认证 provider 绕过发现。自定义 ChatGPT 认证目标在被视为独立之前需要发现。更改与工作区绑定的线程的 bootstrap origin 需要新线程。
+
+## Windows 沙箱实现选择
+
+`windowsSandbox/setupStart` 仅适用于旧版 `elevated` 和 `unelevated` 后端。选择 MXC 时 `windowsSandbox/readiness` 报告 `ready`，使客户端不提供旧版 setup。`allowedWindowsSandboxImplementations` 要求仅管理旧版后端，不限制 MXC。其 `mxc` 枚举成员为线上兼容性保留但不发出。非 Windows 宿主报告 `notConfigured`。
+
+MXC 使用标准的 `command/exec` 流式和进程控制路径，包括启用 `tty` 时的 ConPTY。缓冲旧版 Windows 沙箱对进程控制和自定义输出上限的限制不适用于 MXC。
+
+### 网关 OAuth 登录
+
+provider 可以通过浏览器 OAuth 或凭据导出命令获取其网关 token。带有网关登录 UI 的客户端设置 `initialize.capabilities.explicitGatewayOauth: true`，完成初始化，并在发送已认证请求（包括启动时的 `model/list` 和推理请求）之前成功调用 `account/gatewayOAuth/read`。在每个新连接上重复此探测。仅成功的 `initialize` 不能确认支持：较旧服务器可能忽略未知能力并保留自动浏览器登录。
+
+对 `account/gatewayOAuth/read` 和 `explicitGatewayOauth` 的支持同时引入，因此成功读取即确认支持，即使 `required` 为 `false` 或 `status` 为 `notReady`。返回的状态决定是否需要登录；它独立于能力检查。如果探测因方法不受支持而失败，则要求升级服务器。其他错误和超时也会使已认证请求保持阻塞，直到探测成功；不要静默回退到自动登录。
+
+启用显式登录后，app-server 会刷新现有凭据，但只有 `account/gatewayOAuth/login` RPC 会启动浏览器授权。需要登录的请求会立即失败，以便客户端提供该流程。
+
+配置 `[model_providers.<id>.gateway_oauth.credential_export]` 以便在首次使用时从命令获取网关访问令牌。设置 `command`、可选 `args` 和可选 `timeout_ms`（默认 30000）。命令向 stdout 打印一个访问令牌。Codex 将其缓存在内存中，并应用配置的网关 header 或 cookie。在 `credential_export` 与 OAuth 设置（如 `authorization_url`、`token_url`、`client_id`）之间二选一。如果命令失败，请求返回导出错误。请使用直接的推理和目录 URL，因为命令凭据要求同源目录访问并拒绝 HTTP 重定向。在推理 HTTP 401 或 WebSocket 升级被拒绝且状态为 401 后，Codex 会清除缓存的导出，并为重试重新运行一次命令。
+
+省略该能力或设为 `false` 的客户端（包括 TUI）在初始化后保留自动浏览器授权。启动时的凭据读取无法在初始化前打开浏览器。显式选择启用在同一进程内使用相同 home 和网络配置的网关管理器之间共享，且不能被之后省略该能力的连接撤销。
+
+- `account/gatewayOAuth/read` 返回选定的 `providerId`、`providerName`、`required`、`supportsDeviceAuth`、`status` 和 `error`。`required` 表示此 provider 使用网关 OAuth，包括已登录时。使用凭据导出器时，`required` 为 false 且 `status` 为 null。此读取不会刷新 token 或打开浏览器。`supportsDeviceAuth` 表示已配置设备授权端点。较旧服务器省略此字段。`notReady` 表示凭据未就绪。`succeeded` 表示保存的凭据在本地可用，而不是已验证网关请求。读取会观察到共享同一 home 的另一进程保存的可用替换凭据。
+- `account/gatewayOAuth/login` 启动浏览器授权，并在保存凭据后返回 `{"prompt": null}`。需要 OpenAI 认证的 provider 需要先有主账户。登录活动期间第二次登录请求会失败。发起连接会收到带 `authUrl` 的 `started` 通知；客户端必须在能访问服务器回调端口的浏览器中打开该 URL。传入 `deviceAuth: true` 使用设备授权。如果保存的凭据可以复用或刷新，`prompt` 为 null。否则在批准前返回带 `verificationUrl`、`userCode` 和 `loginId` 的 `prompt`。尝试成功或失败时，发起连接会收到带该登录 ID 的 `account/gatewayOAuth/changed`。登录要求连接接受这些通知。
+- `account/gatewayOAuth/cancel` 取消调用连接的登录，并在活动登录释放其槽位后返回 `{}`，使客户端可以立即开始另一次登录。关闭该连接也会取消其登录并释放回调监听器。取消会使待处理登录请求失败。
+- `account/gatewayOAuth/changed` 报告 `notReady`、`started`、`succeeded` 或 `failed`，以及可选的 `error`。通知标识每个共享已变更网关凭据的已配置 provider，即使它不是当前默认值。客户端可以在连接时以及更改配置后读取就绪状态。通知遵循标准的逐连接 `optOutNotificationMethods` 设置。这些载荷绝不包含访问令牌、刷新令牌或设备授权凭据。
+
+Read 和 login 接受可选的 `modelProvider`，例如 `{"modelProvider": "my_gateway"}`。省略参数、null 参数以及省略或 null 的选择器使用当前 provider。显式选择器使用启动时加载的 provider 定义，并在读取凭据前根据当前受管理 provider 策略检查。未知或被禁止的 provider 返回错误，而不回退到当前 provider。登录在整个尝试期间保持所选 provider，即使默认值发生变化。Cancel 不接受参数，取消调用连接的活动登录，无论其 provider。状态通知包含 `providerId`。浏览器登录期间，推理请求会立即失败，并可在登录成功后重试。
+
+`model/list` 在返回缓存模型前也会检查网关认证。如果认证失败且目录的 provider 与当前配置不同，它会要求客户端重启 Codex，使目录和网关登录使用相同的 provider。
+
+## 应用网络策略
+
+应用策略使用与 agent 网络 requirements 相同的托管 TOML 合并：更高优先级层覆盖冲突值（包括 `enabled` 和每个域权限），同时保留不冲突的域条目。省略的值从更低层继承。合并后，存在的网络块默认 `enabled = true` 且域映射为空，意味着不允许任何外部目标。生效的 `enabled = false` 禁用应用目标策略。
+域键是精确的 ASCII 名称，合并前规范化为小写且不带尾点；通配符、URL、端口、无效权限和重复规范化名称会被拒绝。
+App-server 在路由解析或连接工作之前对其 HTTP 和 WebSocket 流量执行这些规则，包括重定向和复用客户端。允许条目仅允许到该确切主机的 HTTPS 或 WSS。Agent 网络 requirements 仍单独保留在 `network` 中。
+
+App-server 在显式配置或账户重载时重新加载生效的 requirements。重载时发现的本地变更或读取失败会撤销活动请求；未变化的 requirements 保留它们。策略加载失败会阻塞流量，直到 requirements 成功加载。无效的请求或项目配置不会撤销无关流量。账户变更会撤销未完成请求以及保留前一个账户授权的客户端。
+策略更新还会停止发往新拒绝目标的活动请求。限定的认证和 requirements 发现客户端在工作区策略加载期间使用本地 requirements 和精确端点 URL。仅 API 密钥的部署不会发现 ChatGPT 工作区 requirements。
+
+在限制适用期间，不执行目标检查的 SDK 传输会被禁用，包括 OTLP 导出器和 AWS 凭据发现/签名。受支持的 HTTP、WebSocket 和 code-mode gRPC 请求使用共享目标检查。用户导向的 Git、SSH、shell 和其他子进程流量保留其现有执行和沙箱策略。
+
+### 启动期间配置服务器登录
+
+`codex app-server --print-startup-config` 在不启动 app server 的情况下读取 requirements。如果必需的配置服务器使用 OAuth 且需要新授权，该命令以错误退出，其 `data` 包含 `"reason": "configServer"` 和 `"action": "configServerLogin"`。
+
+要在启动和登录之间共享 OAuth 发现，请启动 `codex app-server --startup-oauth` 并发送 `{"id":0,"method":"configRequirements/read"}`。结果是常规 requirements 响应，额外包含 `appServerVersion` 字段。该辅助程序执行相同校验并报告与 `--print-startup-config` 相同的错误。
+
+此专用 stdio 连接每行接受一个 JSON 请求，无需 initialize 握手。每个回复都会回显字符串或整数请求 ID。
+如果读取报告 `configServerLogin`，请保持连接打开。
+
+1. 用户选择登录后，发送 `{"id":1,"method":"account/gatewayOAuth/login","params":{"target":{"kind":"configServer"}}}`。辅助程序从本地托管 requirements 解析目标。
+2. 在此管道上，`account/gatewayOAuth/changed` 发送带浏览器交接信息的 `{"target":{"kind":"configServer"},"status":"started","authUrl":"..."}`。在用户桌面打开该 URL。Rust 负责回调、令牌交换和凭据存储。
+3. 原始登录请求保持待处理，成功时返回 `{"prompt":null}`，失败时返回错误。若要取消，发送 `{"id":2,"method":"account/gatewayOAuth/cancel"}`。关闭 stdin 也会结束待处理尝试。
+4. 成功后，在同一管道上再次发送 `configRequirements/read`。辅助程序使用保存的凭据重新加载策略，如果服务器和代理设置仍然匹配则复用 OAuth 发现。关闭管道，只在验证 requirements 后继续。较旧客户端仍可在登录前后使用一次性命令。
+
+# 条目历史锚点
+
+实时通知和轮次历史返回相同的 `ThreadItem`。每个条目在 `type` 和 `id` 旁边有 `startedAtMs` 和 `completedAtMs`。每个时间戳为 Unix 毫秒，或在生产者未记录时为 `null`。读取较旧服务器的客户端也可能遇到省略这些字段的条目。
+
+`thread/items/list` 接受可选的、可空的 `cursor`：来自之前响应的不透明字符串，或条目锚点（如 `{"type":"item","itemId":"item-123"}`）。条目锚点按请求的分页顺序严格从该条目之后恢复：升序（默认）返回更新的条目，降序返回更旧的条目。它要求非空 `turnId`；否则请求返回无效参数（`-32602`），消息为 `turnId is required when cursor is an item anchor`。
+该条目必须属于线程可见历史中的该轮次。空、未知和作用域外的条目 ID 返回无效参数（`-32602`），消息为 `cursor.itemId does not identify an item in the requested history scope`。
+省略或 null 游标保留正常的第一页行为。使用返回的不透明字符串 `nextCursor` 继续锚定页；响应字段和 `backwardsCursor` 语义不变。
+
+实验性客户端可以带 `turnId` 请求 `"deferOutput": {"commandExecution": true, "mcpToolCall": true}`。每个选项独立应用于有记录完成时间的条目，默认为 false。服务器忽略未知选项。
+
+- `commandExecution` 对退出码为零且保存输出非空的成功命令返回 `item.aggregatedOutput: null`。
+- `mcpToolCall` 对输出非空且完全由纯的、无注释文本块组成的成功工具调用返回 `item.result.content: []`。带 app 资源 URI 或 UI、结果元数据、结构化内容、非文本块，或以 JSON 对象、数组或 Markdown 围栏开头的文本的调用保留完整结果。输出延迟时 connector 身份仍保留在条目上。内置 `codex_app` 服务器也保持其结果内联，因为 Desktop 将这些调用渲染为原生工具，包括终端读取。
+
+两种形式都设置 `outputDeferred: true`。使用带轮次和条目 ID 的 `thread/items/read` 检索保存的输出。对于超过 64 KiB 历史限制的 MCP 结果，这会返回完成时保存的有界预览。
+
+## 工作区切换（实验性）
+
+对于受管理的 ChatGPT 登录，`accountSession/list` 返回该登录及其所选工作区的不透明 `sessionId`。设置 `refreshWorkspaceMetadata` 以获取用户成员资格。
+
+使用该 `sessionId` 和目标工作区的 `accountId` 调用 `accountSession/switch`。Core 检查成员资格、停止已加载线程、交换会话令牌并验证新工作区的路由。成功切换后，客户端会收到已卸载线程的 `thread/closed` 和 `account/updated`。选择当前工作区会使其线程继续运行。
+
+服务器在刷新时记住所选工作区。如果路由验证失败，Core 会在相同凭据仍然有效时尝试恢复先前的工作区。
+
+能打开浏览器的客户端可以传入 `allowBrowserLogin: true`。如果工作区需要 SSO，响应包含 `loginId` 和 `authUrl`。打开该 URL 并等待 `account/login/completed`。浏览器可以复用现有 SSO 会话。Core 仅接受请求登录和目标工作区的回调。通过 `account/login/cancel` 取消以保留当前工作区。政府工作区需要单独登录。
+
+# 模型 provider 配置
+
+使用 `modelProvider/list` 和 `{}` 列出 OpenAI 以及有效配置（包括 requirements）中 `[model_providers.<id>]` 下显式定义的 provider。客户端可以通过 `settings.type === "customGateway"` 过滤完整列表。`defaultProviderId` 报告选定的默认值，即使它没有 provider 表。`canChangeDefault` 考虑必需选择和更高优先级覆盖。
+
+每个条目包含 `id`、`name`、`canEdit`、`baseUrl` 和 `settings`。共享 `baseUrl` 包含已配置的端点覆盖，包括 Bedrock 和 GCP。未设置或不适合显示时为 null。`settings.type` 字段选择 provider 特定字段。
+
+- `openai` 没有额外设置。
+- `bedrock` 对两种 Bedrock provider 都包含 `profile` 和 `region`。
+- `gcp` 包含 `projectId`、`location` 和 `credentialFile`。最后一个字段是服务器宿主上的路径。
+- `customGateway` 包含 `auth` 对象。模式 `none` 没有其他字段。模式 `environmentVariable` 在 `envKey` 中包含变量名。模式 `externallyConfigured` 包含可空的 `envKey`，并表明网关形式无法完全表示认证。编辑其他字段时请保留此认证。
+
+设置包含继承值，未设置的可空字段使用 null。凭据值从不解析。
+
+`canEdit` 表示在活动用户层中至少有一个受支持的配置字段可以更改。受支持的内置字段为 Bedrock 的 AWS profile/region 和 GCP 的 project/location/credential file。自定义 provider 在适用时支持 name、URL 和环境变量认证。单字段写入仍需验证。较低优先级定义可以被覆盖；必需定义为只读。当用户配置被忽略时两个能力都为 false。该标志不确立凭据有效性，也不确立同时选择默认 provider 的设置流程会成功。
+`account/bedrock/setup` 默认选择 Mantle；传入 `providerId: "amazon-bedrock-runtime"` 选择 Runtime。直接编辑必须使用所选 provider 的配置路径。
+
+使用 `modelProvider/config/write` 并带上带标签的 `settings` 补丁。要创建自定义网关，发送 `type: "customGateway"`、`name` 和 `baseUrl`。省略 `providerId` 或传 null 以分配 ID。要编辑现有网关，在 `settings` 中包含其 ID。
 
 ```json
 {
@@ -1020,8 +502,7 @@ include its ID inside `settings`.
 }
 ```
 
-The Bedrock branch requires `amazon-bedrock` or `amazon-bedrock-runtime` and
-accepts `profile` and `region`. This patch changes only the runtime region.
+Bedrock 分支要求 `amazon-bedrock` 或 `amazon-bedrock-runtime`，并接受 `profile` 和 `region`。此补丁只更改运行时区域。
 
 ```json
 {
@@ -1033,108 +514,54 @@ accepts `profile` and `region`. This patch changes only the runtime region.
 }
 ```
 
-The GCP branch requires `gcp` and accepts `projectId`, `location`, and
-`credentialFile`. This patch clears the credential-file override.
+GCP 分支要求 `gcp`，并接受 `projectId`、`location` 和 `credentialFile`。此补丁清除 credential-file 覆盖。
 
 ```json
 { "settings": { "type": "gcp", "providerId": "gcp", "credentialFile": null } }
 ```
 
-Omitted patch fields preserve their values. Setting a nullable field such as
-`region` to `null` removes its user-level override, so any inherited value takes effect.
-A supplied name must be a string. A supported built-in can receive its first
-override even when absent from the list. Custom gateways can share a display
-name with a built-in, except for names that select built-in behavior
-(`OpenAI`, `Amazon Bedrock`, `Amazon Bedrock Runtime`, and `Google Cloud Vertex AI`).
-Built-in provider IDs remain reserved.
+省略的补丁字段保留其值。将 `region` 等可空字段设为 `null` 会移除其用户层覆盖，使任何继承值生效。提供的名称必须是字符串。受支持的内置 provider 即使不在列表中也可以接受第一次覆盖。自定义网关可以与内置 provider 共享显示名称，但选择内置行为的名称除外（`OpenAI`、`Amazon Bedrock`、`Amazon Bedrock Runtime` 和 `Google Cloud Vertex AI`）。内置 provider ID 保持保留。
 
-Send only edited configuration fields. A null `baseUrl` in a summary can mean
-that the endpoint was redacted. When `settings.auth.mode` is `externallyConfigured`,
-including for an endpoint with embedded credentials, writes to `envKey` are rejected. Other edits preserve unexposed authentication,
-headers, query parameters, and commands, including when changing the endpoint.
-Each supplied field must be writable. A new user-layer custom override retains the
-inherited name because custom provider tables require a name.
+只发送已编辑的配置字段。摘要中的 null `baseUrl` 可能意味着端点已被脱敏。当 `settings.auth.mode` 为 `externallyConfigured` 时（包括带内嵌凭据的端点），对 `envKey` 的写入会被拒绝。其他编辑会保留未暴露的认证、header、查询参数和命令，包括更改端点时。每个提供的字段必须可写。新的用户层自定义覆盖会保留继承名称，因为自定义 provider 表需要名称。
 
-The response is `{ "provider": ModelProviderSummary }`, using the same safe summary
-as list. There are no public version tokens. Provider, value, and batch writes in
-one app-server share the config queue: the last write to a field wins while omitted
-siblings are preserved. Patches apply without an expected-version check. The
-response summarizes the saved configuration.
+响应为 `{ "provider": ModelProviderSummary }`，使用与 list 相同的安全摘要。没有公共版本 token。同一 app-server 内的 provider、值和批量写入共享配置队列：对某个字段的最后写入获胜，同时保留省略的兄弟字段。补丁应用时不检查预期版本。响应汇总已保存的配置。
 
-Saving does not select a default, authenticate, or contact the provider. Use setup
-RPCs for authentication and selection. Saving the provider used by `model/list`
-invalidates its catalog for the next access. Existing threads keep their configuration.
+保存不会选择默认值、进行认证或联系 provider。请使用 setup RPC 进行认证和选择。保存 `model/list` 使用的 provider 会在下次访问时使其目录失效。现有线程保留其配置。
 
-# GCP provider account
+# GCP provider 账户
 
-The experimental `account/gcp/setup` method configures the built-in Vertex AI provider.
+实验性 `account/gcp/setup` 方法配置内置 Vertex AI provider。
 
-- `projectId` (required) — Google Cloud project ID.
-- `location` (optional) — Defaults to `global`.
-- `credentialFile` (optional) — Absolute path to a credential file on the app-server
-  host. Omit it or pass `null` to clear the saved path in the active user
-  configuration and use Application Default Credentials (ADC), including
-  `GOOGLE_APPLICATION_CREDENTIALS`.
+- `projectId`（必需）— Google Cloud 项目 ID。
+- `location`（可选）— 默认为 `global`。
+- `credentialFile`（可选）— app-server 宿主上凭据文件的绝对路径。省略或传 `null` 以清除活动用户配置中保存的路径并使用 Application Default Credentials（ADC），包括 `GOOGLE_APPLICATION_CREDENTIALS`。
 
-If the active profile inherits `model_providers.gcp.credential_file` from the base
-`config.toml`, clearing the profile’s own setting would expose the base path again.
-Setup returns an error without saving changes. To use ADC, remove the inherited
-setting from the file named in the error and retry.
+如果活动 profile 从基础 `config.toml` 继承 `model_providers.gcp.credential_file`，清除 profile 自己的设置会再次暴露基础路径。Setup 会返回错误而不保存变更。要使用 ADC，请从错误中指定的文件移除继承设置并重试。
 
-Setup uses the requested project and location to determine the Vertex AI endpoint.
-If another configuration layer would still supply `model_providers.gcp.base_url`
-or otherwise conflict with the request, setup fails. Once it obtains an access
-token, setup clears the active user configuration’s `base_url` override, saves
-the settings, and selects GCP. It returns `{}`. The next `model/list` reloads the catalog.
-`account/read` reports `{ "account": { "type": "gcp" }, "requiresOpenaiAuth": false }`.
-Use a model request to verify Vertex model access.
+Setup 使用请求的项目和位置确定 Vertex AI 端点。如果另一个配置层仍提供 `model_providers.gcp.base_url` 或与请求冲突，setup 会失败。获取访问令牌后，setup 清除活动用户配置的 `base_url` 覆盖，保存设置并选择 GCP。它返回 `{}`。下一次 `model/list` 会重新加载目录。`account/read` 报告 `{ "account": { "type": "gcp" }, "requiresOpenaiAuth": false }`。请使用模型请求验证 Vertex 模型访问。
 
-Credential failures include `error.data.reason`.
+凭据失败包含 `error.data.reason`。
 
-- `gcloudNotInstalled` — The app-server could not find `gcloud` on its PATH.
-- `credentialFileInvalid` — The path is invalid or the file is unreadable. For
-  default `gcloud` auth, setup also checks for a JSON object with a nonempty string `type`.
-- `authCommandFailed` — The token command failed, including when ADC is missing
-  or a token refresh fails.
+- `gcloudNotInstalled` — app-server 在其 PATH 上找不到 `gcloud`。
+- `credentialFileInvalid` — 路径无效或文件不可读。对于默认 `gcloud` 认证，setup 还会检查包含非空字符串 `type` 的 JSON 对象。
+- `authCommandFailed` — 令牌命令失败，包括 ADC 缺失或令牌刷新失败。
 
-For personal sign-in, users can run `gcloud auth application-default login` on
-the app-server host and retry setup.
+对于个人登录，用户可以在 app-server 宿主上运行 `gcloud auth application-default login` 并重试 setup。
 
-## Managed OpenTelemetry configuration
+## 托管 OpenTelemetry 配置
 
-`configRequirements/read` exposes managed `otel` settings. `config/read` applies
-those settings to the effective configuration and omits ordinary origins for
-managed fields. Configuration writes that overlap managed settings are rejected.
+`configRequirements/read` 暴露托管的 `otel` 设置。`config/read` 将这些设置应用到有效配置，并省略托管字段的普通 origins。与托管设置重叠的配置写入会被拒绝。
 
-Exporter header values are redacted in effective config, source layers, managed
-requirements, and write-override metadata. Runtime exporters retain the original values.
+导出器 header 值在有效配置、来源层、托管 requirements 和写入覆盖元数据中都会被脱敏。运行时导出器保留原始值。
 
-A system `requirements.toml` file or MDM requirements payload can set
-`otel.headers_helper` and its optional `otel.headers_helper_refresh_interval_ms`.
-Put the helper and each OTLP HTTP exporter that should receive its headers in
-the same requirements layer. If another layer replaces an exporter, that
-exporter uses its own configured headers.
+系统 `requirements.toml` 文件或 MDM requirements 载荷可以设置 `otel.headers_helper` 及其可选的 `otel.headers_helper_refresh_interval_ms`。请将 helper 和每个应接收其 header 的 OTLP HTTP 导出器放在同一 requirements 层中。如果另一层替换了某个导出器，该导出器使用自己的已配置 header。
 
-Set the managed helper to the absolute path of an executable, for example
-`/opt/company/bin/otel-auth`. Install it in a directory controlled by the
-administrator and grant Codex users permission to execute it. Codex launches
-the executable directly with its parent as the working directory. A relative
-path makes the managed requirements invalid. If the executable is missing or
-cannot run, Codex warns and pauses exports that depend on its headers until a
-refresh succeeds.
+将托管 helper 设为可执行文件的绝对路径，例如 `/opt/company/bin/otel-auth`。将其安装在管理员控制的目录中，并授予 Codex 用户执行权限。Codex 直接启动该可执行文件，以父目录作为工作目录。相对路径会使托管 requirements 无效。如果可执行文件缺失或无法运行，Codex 会发出警告，并暂停依赖其 header 的导出，直到刷新成功。
 
-**Rollout.** Install the helper and upgrade targeted clients to a release that
-supports both keys in managed requirements before enabling either key in policy.
-Older clients can reject the requirements at startup even if they support the
-helper in ordinary config. For a mixed fleet, target only upgraded devices.
+**Rollout。** 在策略中启用任一键之前，先安装 helper，并将目标客户端升级到支持托管 requirements 中这两个键的版本。较旧客户端可能会在启动时拒绝 requirements，即使它们在普通配置中支持该 helper。对于混合设备群，请只针对已升级设备。
 
-**Rollback.** Remove both managed keys and confirm each device has received the
-updated policy before downgrading its client or uninstalling the helper.
+**回滚。** 移除两个托管键，并确认每个设备都已收到更新后的策略，然后再降级其客户端或卸载 helper。
 
-Managed span attributes and tracestate metadata are included in effective config
-and requirements reads. Unmanaged metadata remains writable.
+托管 span 属性和 tracestate 元数据包含在有效配置和 requirements 读取中。非托管元数据仍可写。
 
-Tracestate requirements merge individual fields within each member. For example,
-requiring `otel.tracestate.vendor.tenant` preserves an ordinary `vendor.region`.
-Only required fields and edits to their ancestors are protected; sibling fields
-retain their origins and remain writable.
+Tracestate requirements 会合并每个成员内的单个字段。例如，要求 `otel.tracestate.vendor.tenant` 会保留普通的 `vendor.region`。只有必需字段及其祖先的编辑受到保护；兄弟字段保留其 origins 并保持可写。

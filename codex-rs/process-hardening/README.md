@@ -1,7 +1,7 @@
 # codex-process-hardening
 
-This crate provides `pre_main_hardening()`, which is designed to be called pre-`main()` (using `#[ctor::ctor]`) to perform various process hardening steps, such as
+本 crate 提供 `pre_main_hardening()`，它设计为在 `main()` 之前调用（通过 `#[ctor::ctor]`），用于执行多种进程加固步骤，例如：
 
-- disabling core dumps
-- disabling ptrace attach on Linux and macOS
-- removing dangerous environment variables such as `LD_PRELOAD` and `DYLD_*`
+- 禁用 core dump
+- 在 Linux 和 macOS 上禁止 ptrace attach
+- 移除危险的环境变量，例如 `LD_PRELOAD` 和 `DYLD_*`

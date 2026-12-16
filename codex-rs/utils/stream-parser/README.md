@@ -1,29 +1,24 @@
 # codex-utils-stream-parser
 
-Small, dependency-free utilities for parsing streamed text incrementally.
+用于增量解析流式文本的小型无依赖工具。
 
-**Disclaimer**: This code is pretty complex and Codex did not manage to write it so before updating the code, make
-sure to deeply understand it and don't blindly trust Codex on it. Feel free to update the documentation as you
-modify the code
+**免责声明**：这段代码相当复杂，Codex 当初没能把它写出来，因此在更新代码之前，请务必深入理解它，不要盲目信任 Codex。修改代码时欢迎同步更新文档。
 
-## What it provides
+## 提供的能力
 
-- `StreamTextParser`: trait for incremental parsers that consume string chunks
-- `InlineHiddenTagParser<T>`: generic parser that hides inline tags and extracts their contents
-- `CitationStreamParser`: convenience wrapper for `<oai-mem-citation>...</oai-mem-citation>`
-- `strip_citations(...)`: one-shot helper for non-streamed strings
-- `Utf8StreamParser<P>`: adapter for raw `&[u8]` streams that may split UTF-8 code points
+- `StreamTextParser`：消费字符串分块的增量解析器 trait
+- `InlineHiddenTagParser<T>`：隐藏行内标签并提取其内容的通用解析器
+- `CitationStreamParser`：针对 `<oai-mem-citation>...</oai-mem-citation>` 的便捷封装
+- `strip_citations(...)`：用于非流式字符串的一次性辅助函数
+- `Utf8StreamParser<P>`：用于可能拆分 UTF-8 码点的原始 `&[u8]` 流的适配器
 
-## Why this exists
+## 为什么需要它
 
-Some model outputs arrive as a stream and may contain hidden markup (for example
-`<oai-mem-citation>...</oai-mem-citation>`) split across chunk boundaries. Parsing each chunk
-independently is incorrect because tags can be split (`<oai-mem-` + `citation>`).
+某些模型输出以流的形式到达，并可能包含隐藏标记（例如 `<oai-mem-citation>...</oai-mem-citation>`），这些标记可能跨越分块边界。独立解析每个分块是错误的，因为标签可能被拆开（`<oai-mem-` + `citation>`）。
 
-This crate keeps parser state across chunks, returns visible text safe to render
-immediately, and extracts hidden payloads separately.
+本 crate 会跨分块保留解析器状态，返回可立即渲染的安全可见文本，并单独提取隐藏载荷。
 
-## Example: citation streaming
+## 示例：引用流式解析
 
 ```rust
 use codex_utils_stream_parser::CitationStreamParser;
@@ -44,7 +39,7 @@ assert!(tail.visible_text.is_empty());
 assert!(tail.extracted.is_empty());
 ```
 
-## Example: raw byte streaming with split UTF-8 code points
+## 示例：处理拆分 UTF-8 码点的原始字节流
 
 ```rust
 use codex_utils_stream_parser::CitationStreamParser;
@@ -53,7 +48,7 @@ use codex_utils_stream_parser::Utf8StreamParser;
 # fn demo() -> Result<(), codex_utils_stream_parser::Utf8StreamParserError> {
 let mut parser = Utf8StreamParser::new(CitationStreamParser::new());
 
-// "é" split across chunks: 0xC3 + 0xA9
+// "é" 跨分块拆分：0xC3 + 0xA9
 let first = parser.push_bytes(&[b'H', 0xC3])?;
 assert_eq!(first.visible_text, "H");
 
@@ -66,7 +61,7 @@ assert!(tail.visible_text.is_empty());
 # }
 ```
 
-## Example: custom hidden tags
+## 示例：自定义隐藏标签
 
 ```rust
 use codex_utils_stream_parser::InlineHiddenTagParser;
@@ -90,8 +85,8 @@ assert_eq!(out.extracted.len(), 1);
 assert_eq!(out.extracted[0].content, "x");
 ```
 
-## Known limitations
+## 已知限制
 
-- Tags are matched literally and case-sensitively
-- No nested tag support
-- A stream can return empty objects.
+- 标签按字面量、区分大小写匹配
+- 不支持嵌套标签
+- 流可能返回空对象。

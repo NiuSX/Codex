@@ -1,5 +1,3 @@
 # Windows exec-server fixture
 
-This directory contains the small Windows exec-server binary used by
-foreign-OS tests. It links only `codex-exec-server` because the full Codex
-Windows graph does not yet cross-build with Bazel.
+本目录包含供其他操作系统测试使用的小型 Windows exec-server 二进制文件。它只链接 `codex-exec-server`，因为完整的 Codex Windows 依赖图目前还无法用 Bazel 交叉构建。

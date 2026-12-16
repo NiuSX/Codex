@@ -1,26 +1,20 @@
-# ThreadManager Sample
+# ThreadManager 示例
 
-Small one-shot binary that starts a Codex thread with `ThreadManager` from
-`codex-core-api`, submits a single user turn, and prints the final assistant
-message.
+一个小型一次性二进制程序：使用 `codex-core-api` 中的 `ThreadManager` 启动一个 Codex 线程，提交单轮用户输入，并打印最终助手消息。
 
-Authentication uses the configured credential storage under `CODEX_HOME`, including
-`cli_auth_credentials_store`, `mcp_oauth_credentials_store`, and
-`features.secret_auth_storage`. Local managed authentication requirements and auth
-routing settings are respected. This also applies to `cargo run` builds. Other
-execution settings remain the sample's built-in configuration.
+认证使用 `CODEX_HOME` 下配置的凭据存储，包括 `cli_auth_credentials_store`、`mcp_oauth_credentials_store` 和 `features.secret_auth_storage`。本地的托管认证要求和认证路由设置同样生效。这同样适用于 `cargo run` 构建。其他执行设置保持为该示例的内置配置。
 
 ```sh
 cargo run -p codex-thread-manager-sample -- "Say hello"
 ```
 
-Use `--model` to override the configured default model:
+使用 `--model` 覆盖配置的默认模型：
 
 ```sh
 cargo run -p codex-thread-manager-sample -- --model gpt-5.2 "Say hello"
 ```
 
-The prompt can also be piped through stdin:
+提示词也可以通过 stdin 管道传入：
 
 ```sh
 printf 'Say hello\n' | cargo run -p codex-thread-manager-sample
