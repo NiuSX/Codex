@@ -1,27 +1,27 @@
-//! Bazel-wired proof-of-concept crate reserved for future V8 experiments.
+//! 面向未来 V8 实验的 Bazel 接入概念验证 crate。
 //!
 //! V8 集成的验证性实验 crate。
 
-/// Returns the Bazel label for this proof-of-concept crate.
+/// 返回此概念验证 crate 的 Bazel 标签。
 #[must_use]
 pub fn bazel_target() -> &'static str {
     "//codex-rs/v8-poc:v8-poc"
 }
 
-/// Returns the embedded V8 version.
+/// 返回内嵌的 V8 版本。
 #[must_use]
 pub fn embedded_v8_version() -> &'static str {
     v8::V8::get_version()
 }
 
-/// Returns whether the linked V8 library was built with the in-process sandbox.
+/// 返回所链接的 V8 库是否启用了进程内沙箱。
 #[must_use]
 pub fn linked_v8_has_sandbox() -> bool {
     unsafe extern "C" {
         fn v8__V8__IsSandboxEnabled() -> bool;
     }
 
-    // `rusty_v8` exposes this symbol for its own sandbox verification tests.
+    // `rusty_v8` 为自身的沙箱验证测试暴露了该符号。
     unsafe { v8__V8__IsSandboxEnabled() }
 }
 
@@ -87,7 +87,7 @@ mod tests {
         use v8::cppgc;
 
         struct Item;
-        // SAFETY: Item contains no GC references to trace.
+        // SAFETY: Item 不包含需要追踪的 GC 引用。
         unsafe impl cppgc::GarbageCollected for Item {
             fn trace(&self, _: &mut cppgc::Visitor) {}
 
@@ -96,8 +96,8 @@ mod tests {
             }
         }
 
-        // In pinned V8 the C++ slot is either a uint32_t or native pointer.
-        // No Member construction occurs until we know Rust can satisfy both.
+        // 在固定的 V8 中，C++ 槽位要么是 uint32_t，要么是本机指针。
+        // 在确认 Rust 能同时满足两者之前，不进行任何 Member 构造。
         for (name, size, alignment) in [
             (
                 "Member",
@@ -174,8 +174,8 @@ mod tests {
             let value = evaluate_script(scope, &expression);
             let view = v8::Local::<v8::ArrayBufferView>::try_from(value).unwrap();
             let on_heap = uses_inline_typed_array_storage(length, v8::TYPED_ARRAY_MAX_SIZE_IN_HEAP);
-            // Check native placement before asking C++ to copy into storage:
-            // stale size-zero bindings must fail here rather than abort in FFI.
+            // 在让 C++ 复制到存储之前先检查原生放置位置：
+            // 过时的零大小绑定必须在这里失败，而不是在 FFI 中中止。
             assert_eq!(view.has_buffer(), !on_heap, "byte length {length}");
 
             let mut storage = vec![0; v8::TYPED_ARRAY_MAX_SIZE_IN_HEAP];
@@ -185,7 +185,7 @@ mod tests {
             if on_heap {
                 assert_eq!(contents.as_ptr(), storage_ptr);
             }
-            // Reading inline contents copies bytes without promoting the view.
+            // 读取内联内容会复制字节，但不会提升该视图。
             assert_eq!(view.has_buffer(), !on_heap, "byte length {length}");
         }
     }
@@ -261,9 +261,9 @@ mod tests {
                 );
             }
 
-            // V8 requires exiting the context before replacing its queue.
-            // Keep the handle alive until the context releases its queue, for
-            // both GC-rooted and uniquely owned queue storage.
+            // V8 要求先退出上下文，再替换其队列。
+            // 保持句柄存活直到上下文释放其队列，
+            // 以兼容 GC 根引用和唯一所有权两种队列存储方式。
             context.set_microtask_queue(default_queue);
             assert!(std::ptr::eq(
                 context.get_microtask_queue().unwrap(),
@@ -280,7 +280,7 @@ mod tests {
         use std::ffi::c_void;
         use v8::cppgc;
 
-        // A small prefix exercises the Rust slot alignment before C++ access.
+        // 一个小前缀用于在 C++ 访问之前检验 Rust 槽位的对齐。
         #[repr(C)]
         struct Node {
             value: u32,
@@ -288,7 +288,7 @@ mod tests {
             weak: cppgc::WeakMember<Node>,
         }
 
-        // SAFETY: every Member and WeakMember owned by Node is traced.
+        // SAFETY: Node 拥有的每个 Member 和 WeakMember 都会被追踪。
         unsafe impl cppgc::GarbageCollected for Node {
             fn trace(&self, visitor: &mut cppgc::Visitor) {
                 visitor.trace(&self.next);
@@ -309,14 +309,14 @@ mod tests {
             fn cppgc__WeakMember__DESTRUCT(storage: *mut c_void);
         }
 
-        // Fail before accessing an incorrectly aligned Rust slot through FFI.
+        // 在通过 FFI 访问对齐不正确的 Rust 槽位之前先失败。
         cppgc_member_storage_satisfies_alignment();
         initialize_v8();
-        // Member::empty() calls C++ into a Rust stack slot sized by bindgen.
-        // Validate that size BEFORE calling it: a stale 4-byte binding for an
-        // 8-byte archive must fail an assertion, never overwrite a Rust slot.
-        // All supported native CPPGC pointers fit a usize. A null pointer
-        // initializes its full declared storage to zero in both encodings.
+        // Member::empty() 会通过 C++ 写入由 bindgen 确定大小的 Rust 栈槽位。
+        // 因此必须在调用之前验证大小：如果 8 字节的归档使用了过时的
+        // 4 字节绑定，断言应当失败，绝不能覆盖 Rust 槽位。
+        // 所有受支持的原生 CPPGC 指针都能放入一个 usize。
+        // 空指针在两种编码下都会将其完整声明的存储初始化为零。
         #[repr(C, align(16))]
         struct Slot([u8; 4 * size_of::<usize>()]);
         for (name, size, construct, get, destruct) in [
@@ -341,8 +341,8 @@ mod tests {
                 "unexpected {name} binding size {size}"
             );
             let ptr = slot.0.as_mut_ptr().cast();
-            // SAFETY: the aligned slot has enough room for either pointer
-            // encoding and its guard; the object is destroyed before reuse.
+            // SAFETY: 对齐的槽位足以容纳两种指针编码及其保护字节；
+            // 在复用之前该对象会被销毁。
             let is_null = unsafe {
                 construct(ptr, std::ptr::null_mut());
                 let is_null = get(ptr).is_null();
@@ -363,8 +363,8 @@ mod tests {
         let mut heap = cppgc::Heap::create(v8::V8::get_current_platform(), Default::default());
         heap.enable_detached_garbage_collections_for_testing();
         {
-            // SAFETY: each temporary pointer is kept on this stack and moved
-            // immediately into a traced Member or a Persistent GC root.
+            // SAFETY: 每个临时指针都保留在此栈上，并立即移入
+            // 被追踪的 Member 或 Persistent GC 根中。
             let root = unsafe {
                 let child = cppgc::make_garbage_collected(
                     &heap,
@@ -392,9 +392,9 @@ mod tests {
                 );
                 cppgc::Persistent::new(&parent)
             };
-            // SAFETY: root and its traced Member are the only strong pointers
-            // in use. The weak-only object must be collectible without stack
-            // scanning. No UnsafePtr from allocation is dereferenced again.
+            // SAFETY: root 及其被追踪的 Member 是唯一在用的强指针。
+            // 仅被弱引用的对象必须能在不扫描栈的情况下被回收。
+            // 分配返回的 UnsafePtr 不再被解引用。
             unsafe {
                 heap.collect_garbage_for_testing(cppgc::EmbedderStackState::NoHeapPointers);
                 let parent = root.get().expect("persistent root should survive");
