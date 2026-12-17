@@ -1,5 +1,4 @@
-//! Resolves Guardian requirements and retained configuration fallbacks identically
-//! during startup and runtime publication.
+//! 在启动与运行时发布两个阶段，以相同方式解析 Guardian 要求及保留的配置回退值。
 
 use super::guardian_policy_config_from_requirements;
 use super::normalize_guardian_policy_config;
@@ -10,6 +9,7 @@ use codex_config::config_toml::AutoReviewToml;
 use codex_protocol::config_types::ApprovalsReviewer;
 
 impl super::Config {
+    /// 应用 Guardian 策略快照，并重新计算策略文本与修订号。
     pub(crate) fn apply_guardian_policy(
         &mut self,
         snapshot: &GuardianPolicySnapshot,
@@ -25,6 +25,7 @@ impl super::Config {
     }
 }
 
+/// 优先使用 requirements 中的策略，缺失时回退到配置中的策略，并单独解析额外策略。
 pub(crate) fn resolve_guardian_policy_text(
     requirements: &ConfigRequirementsToml,
     fallback: Option<&AutoReviewToml>,
@@ -36,8 +37,8 @@ pub(crate) fn resolve_guardian_policy_text(
     (policy, extra)
 }
 
-/// Resolves the effective reviewer without replacing the retained request.
-/// Trusted private reviewers omit the model to bypass model-required review.
+/// 解析实际生效的审核者且不改变原始请求；模型要求自动审核时强制使用 AutoReview，
+/// 否则在约束允许时使用请求值，不允许则回退到约束值（受信任的私有审核者不传模型即可绕过模型强制审核）。
 pub(crate) fn resolve_guardian_reviewer(
     requested: ApprovalsReviewer,
     model: Option<&str>,

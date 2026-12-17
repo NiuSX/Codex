@@ -1,11 +1,7 @@
-//! Network configuration materialization from explicit, already-selected inputs.
+//! 网络配置物化：基于显式且已选定的输入构建网络配置。
 //!
-//! Preparing the configured proxy precedes permission requirements fallback in
-//! local configuration loading. Keep that phase separate from applying network
-//! requirements to the final permission profile so both callers share the same
-//! ordering without reading a Config or any host state here.
-//! Environment policy conversion drops listener addresses, and final validation
-//! uses the same policy resolver as command execution.
+//! 在权限要求回退之前准备代理配置，确保不同调用方遵循一致的处理顺序。
+//! 环境策略转换会移除监听地址，最终校验使用与命令执行相同的策略解析器。
 
 use codex_config::NetworkConstraints;
 use codex_config::Sourced;
@@ -21,16 +17,13 @@ use codex_utils_path_uri::Platform;
 use super::NetworkProxySpec;
 use super::permissions::apply_network_proxy_feature_config;
 
+/// 环境网络策略配置错误。
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error("invalid portable environment network policy")]
 pub struct EnvironmentNetworkConfigError;
 
-/// Drops listener addresses and rejects unsupported controller fields in an
-/// environment's selected network configuration. Use the returned value when
-/// deciding whether a policy is present and when preparing it.
-///
-/// Domain and socket values may be replaced by feature settings or requirements.
-/// Validate the composed policy with [`validate_environment_network_policy`].
+/// 将环境网络配置转换为可移植策略，移除监听地址并拒绝不支持的控制器字段。
+/// 域名和套接字配置可能被功能设置或网络要求覆盖，最终策略需单独校验。
 pub fn project_environment_profile_network(
     network: Option<NetworkToml>,
 ) -> Result<Option<NetworkToml>, EnvironmentNetworkConfigError> {
@@ -54,9 +47,8 @@ pub fn project_environment_profile_network(
     Ok(Some(network))
 }
 
-/// Validates the owner policy for its final permission profile using the native
-/// environment resolver. Execution also applies controller and saved exec rules.
-/// This checks the supplied executor's path syntax; socket support is checked at execution.
+/// 使用原生环境解析器校验最终权限配置对应的网络策略。
+/// 此处检查执行器路径语法，套接字支持情况由执行阶段检查。
 pub fn validate_environment_network_policy(
     policy: &EnvironmentNetworkPolicy,
     permission_profile: &PermissionProfile,
@@ -73,6 +65,7 @@ pub fn validate_environment_network_policy(
     .map_err(|_| EnvironmentNetworkConfigError)
 }
 
+/// 网络配置构建所需的输入参数。
 pub struct NetworkConfigInputs<'a> {
     pub configured_proxy: NetworkProxyConfig,
     pub feature_enabled: bool,
@@ -81,12 +74,13 @@ pub struct NetworkConfigInputs<'a> {
     pub credential_broker_base_url: Option<&'a str>,
 }
 
-/// The configured proxy before managed network requirements are applied.
+/// 已准备的代理配置，尚未应用托管网络要求。
 pub struct PreparedNetworkConfig {
     pub(super) configured_proxy: NetworkProxyConfig,
 }
 
 impl PreparedNetworkConfig {
+    /// 根据功能开关、权限配置和凭据代理地址准备基础网络配置。
     pub fn from_inputs(inputs: NetworkConfigInputs<'_>) -> Self {
         let NetworkConfigInputs {
             mut configured_proxy,
@@ -111,7 +105,7 @@ impl PreparedNetworkConfig {
         Self { configured_proxy }
     }
 
-    /// Applies managed network requirements after permission fallback has run.
+    /// 在权限回退完成后应用托管网络要求并生成代理规格。
     pub fn build(
         self,
         requirements: Option<Sourced<NetworkConstraints>>,
@@ -126,8 +120,7 @@ impl PreparedNetworkConfig {
         })
     }
 
-    /// An attachment's portable policy can be enforced without a local proxy
-    /// controller. Its presence must not depend on the controller feature gate.
+    /// 构建环境可移植网络策略，不受本地代理控制器功能开关限制。
     pub fn build_environment_policy(
         self,
         requirements: Option<Sourced<NetworkConstraints>>,
@@ -142,6 +135,7 @@ impl PreparedNetworkConfig {
         )
     }
 
+    /// 合并基础代理配置、托管网络要求和最终生效的权限配置。
     fn build_spec(
         self,
         requirements: Option<Sourced<NetworkConstraints>>,
@@ -170,7 +164,6 @@ impl PreparedNetworkConfig {
         Ok(network)
     }
 }
-
 #[cfg(test)]
 #[path = "network_config_tests.rs"]
 mod tests;

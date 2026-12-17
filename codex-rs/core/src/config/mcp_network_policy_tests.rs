@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-//! Exercises the policy carried by MCP independently of tool-call publication.
+//! 独立于工具调用发布流程，验证 MCP 所携带的网络策略。
 
 use super::*;
 use crate::config::ConfigBuilder;
@@ -23,6 +23,7 @@ use serde_json::json;
 use std::time::Duration;
 use test_case::test_case;
 
+/// 根据（主机，决策）列表构造已保存的 HTTPS 网络规则策略。
 fn saved_rules(rules: &[(&str, Decision)]) -> anyhow::Result<Policy> {
     let mut policy = Policy::empty();
     for &(host, decision) in rules {
@@ -31,6 +32,7 @@ fn saved_rules(rules: &[(&str, Decision)]) -> anyhow::Result<Policy> {
     Ok(policy)
 }
 
+/// 以主控制器视角计算 MCP 网络策略元数据。
 fn primary_controller_policy(
     controller: &NetworkProxySpec,
     profile: &Profile,
@@ -50,6 +52,7 @@ fn primary_controller_policy(
     )
 }
 
+/// 验证即使存在过期的已保存授权，控制器策略仍保持托管限制。
 #[test_case(Profile::read_only(), false, None, false; "restricted offline")]
 #[test_case(Profile::read_only(), true, None, true; "controller proxy")]
 #[test_case(Profile::read_only(), false, Some(true), true; "managed proxy")]
@@ -96,9 +99,11 @@ fn controller_policy_keeps_managed_restrictions_after_stale_grants(
     Ok(())
 }
 
+/// 托管要求中使用的域名规则示例。
 const MANAGED_DOMAINS: &str =
     "enabled = true\ndomains = { '*.example' = 'allow', 'admin.test' = 'deny' }";
 
+/// 验证控制器对允许列表未命中的处理遵循本次调用的权限配置。
 #[test_case(None, false, Profile::read_only(), Some(MANAGED_DOMAINS), OnRequest, false, false; "no proxy restricted")]
 #[test_case(None, false, Disabled, Some(MANAGED_DOMAINS), Never, true, false; "no proxy unrestricted")]
 #[test_case(Some(Profile::workspace_write()), true, External { network: Enabled }, Some(MANAGED_DOMAINS), OnRequest, true, true; "external secondary retains thread denial under wildcard")]
@@ -176,10 +181,13 @@ fn controller_allowlist_misses_follow_call_profile(
     Ok(())
 }
 
+/// 托管要求中固定控制器的规则示例。
 const FIXED_CONTROLLER_RULES: &str = "managed_allowed_domains_only = true\ndomains = { 'managed.example' = 'allow', 'managed-denied.example' = 'deny' }";
+/// 处于活动状态的控制器配置示例。
 const ACTIVE_CONTROLLER: &str =
     "enabled = true\nmode = 'limited'\ndomains = { 'controller-denied.example' = 'deny' }";
 
+/// 验证环境所有者的启用状态与流量策略在各类网络场景下的表现。
 #[test_case(None, None, None, [true, false, true]; "absent controller")]
 #[test_case(Some("enabled = false"), Some(FIXED_CONTROLLER_RULES), Some("managed-denied.example"), [false; 3]; "disabled controller with a disjoint managed allowlist")]
 #[test_case(Some(ACTIVE_CONTROLLER), None, Some("controller-denied.example"), [true; 3]; "profile-only proxy with a reviewable owner")]
@@ -240,6 +248,7 @@ fn owner_activation_and_traffic_policy(
     Ok(())
 }
 
+/// 混合通配符与本地/私有地址的域名配置示例。
 const MIXED_DOMAINS: &str = r#"
 [permissions.profile.network.domains]
 "*" = "allow"
@@ -251,6 +260,7 @@ const MIXED_DOMAINS: &str = r#"
 "[::1]" = "allow"
 "#;
 
+/// 验证仅配置文件代理时的允许列表投影与原生代理的拒绝行为一致。
 #[test_case("domains = { 'allowed.example' = 'allow' }", "outside.invalid", true, &["allowed.example"]; "allowlist miss")]
 #[test_case(MIXED_DOMAINS, "127.0.0.1", false, &["192.168.0.2", "[::1]"]; "wildcard cannot grant loopback")]
 #[test_case(MIXED_DOMAINS, "192.168.0.1", false, &["192.168.0.2", "[::1]"]; "wildcard cannot grant private address")]

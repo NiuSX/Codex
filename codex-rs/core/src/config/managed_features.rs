@@ -20,7 +20,7 @@ use codex_features::RuntimeAuthMode;
 use codex_features::canonical_feature_for_key;
 use codex_features::feature_for_key;
 
-/// A project's explicit opt-in replaces only a strictly lower-priority V1 opt-out.
+/// 项目层显式开启子代理时，仅覆盖优先级严格更低的 V1 旧版关闭设置。
 pub(super) fn project_overrides_legacy_subagent_opt_out(layers: &ConfigLayerStack) -> bool {
     let mut project_enabled = false;
     for layer in layers.layers_high_to_low() {
@@ -45,10 +45,8 @@ pub(super) fn project_overrides_legacy_subagent_opt_out(layers: &ConfigLayerStac
     false
 }
 
-/// Wrapper around [`Features`] which enforces constraints defined in
-/// `FeatureRequirementsToml` and provides normalization to ensure constraints
-/// are satisfied. Constraints are enforced on construction and mutation of
-/// `ManagedFeatures`.
+/// 对 [`Features`] 的封装：强制执行 `FeatureRequirementsToml` 中定义的约束，并通过规范化确保约束成立，
+/// 约束在构造和修改 `ManagedFeatures` 时都会被校验。
 #[derive(Debug, Clone, PartialEq)]
 pub struct ManagedFeatures {
     value: ConstrainedWithSource<Features>,
@@ -68,6 +66,7 @@ impl Default for ManagedFeatures {
 }
 
 impl ManagedFeatures {
+    /// 根据已配置的功能与托管要求构造实例，不收集警告。
     pub(crate) fn from_configured(
         configured_features: Features,
         feature_requirements: Option<Sourced<FeatureRequirementsToml>>,
@@ -79,8 +78,7 @@ impl ManagedFeatures {
         )
     }
 
-    /// Applies managed feature requirements and dependency normalization to
-    /// configured features, collecting warnings for unsupported requirements.
+    /// 对已配置的功能应用托管要求与依赖规范化，并收集不受支持要求的警告。
     pub fn from_configured_with_warnings(
         configured_features: Features,
         feature_requirements: Option<Sourced<FeatureRequirementsToml>>,
@@ -93,6 +91,7 @@ impl ManagedFeatures {
         )
     }
 
+    /// 构造的内部实现：解析固定功能、规范化候选值并校验约束，警告收集为可选。
     fn from_configured_with_optional_warnings(
         configured_features: Features,
         feature_requirements: Option<Sourced<FeatureRequirementsToml>>,
@@ -117,14 +116,17 @@ impl ManagedFeatures {
         })
     }
 
+    /// 获取当前生效的功能集合。
     pub fn get(&self) -> &Features {
         self.value.get()
     }
 
+    /// 返回某个功能被托管要求固定的取值，未固定则为 `None`。
     pub(crate) fn required_value(&self, feature: Feature) -> Option<bool> {
         self.pinned_features.get(&feature).copied()
     }
 
+    /// 规范化候选功能集合，并校验其满足所有约束。
     fn normalize_and_validate(&self, candidate: Features) -> ConstraintResult<Features> {
         let normalized = normalize_candidate(candidate, &self.pinned_features);
         self.value.can_set(&normalized)?;
@@ -136,22 +138,25 @@ impl ManagedFeatures {
         Ok(normalized)
     }
 
+    /// 检查候选功能集合是否允许被设置。
     pub fn can_set(&self, candidate: &Features) -> ConstraintResult<()> {
         self.normalize_and_validate(candidate.clone()).map(|_| ())
     }
 
+    /// 规范化并校验通过后，设置新的功能集合。
     pub fn set(&mut self, candidate: Features) -> ConstraintResult<()> {
         let normalized = self.normalize_and_validate(candidate)?;
         self.value.value.set(normalized)
     }
 
+    /// 启用或禁用单个功能，并重新校验约束。
     pub fn set_enabled(&mut self, feature: Feature, enabled: bool) -> ConstraintResult<()> {
         let mut next = self.get().clone();
         next.set_enabled(feature, enabled);
         self.set(next)
     }
 
-    /// Refresh ordinary MCP feature values and pins without changing session-static features.
+    /// 刷新普通 MCP 功能的取值与固定要求，不改变会话期间保持静态的功能。
     pub(crate) fn refresh_mcp_features(&mut self, next: &Self) -> ConstraintResult<()> {
         let mut refreshed = self.clone();
         let mut values = self.get().clone();
@@ -176,17 +181,18 @@ impl ManagedFeatures {
         Ok(())
     }
 
+    /// 启用指定功能。
     pub fn enable(&mut self, feature: Feature) -> ConstraintResult<()> {
         self.set_enabled(feature, /*enabled*/ true)
     }
 
+    /// 禁用指定功能。
     pub fn disable(&mut self, feature: Feature) -> ConstraintResult<()> {
         self.set_enabled(feature, /*enabled*/ false)
     }
 }
 
-/// Only available for tests to ensure `ManagedFeatures` is constructed with
-/// any required constraints taken into account.
+/// 仅用于测试：确保 `ManagedFeatures` 的构造会考虑所需的约束。
 #[cfg(test)]
 impl From<Features> for ManagedFeatures {
     fn from(features: Features) -> Self {
@@ -208,12 +214,12 @@ impl std::ops::Deref for ManagedFeatures {
     }
 }
 
+/// 规范化候选功能：应用固定取值并处理功能之间的依赖关系。
 fn normalize_candidate(
     mut candidate: Features,
     pinned_features: &BTreeMap<Feature, bool>,
 ) -> Features {
-    // Legacy user opt-outs selected the removed shell backend. Only managed
-    // requirements may disable the remaining unified-exec implementation.
+    // 旧版用户关闭设置曾用于选择已移除的 shell 后端，现在只有托管要求才能禁用剩余的 unified-exec 实现。
     if !pinned_features.contains_key(&Feature::UnifiedExec) {
         candidate.enable(Feature::UnifiedExec);
     }
@@ -225,6 +231,7 @@ fn normalize_candidate(
     candidate
 }
 
+/// 校验规范化后的功能与固定取值一致，不一致时返回约束错误。
 fn validate_pinned_features_constraint(
     normalized_features: &Features,
     pinned_features: &BTreeMap<Feature, bool>,
@@ -252,6 +259,7 @@ fn validate_pinned_features_constraint(
     Ok(())
 }
 
+/// 固定功能校验的 `io::Error` 版本，用于构造阶段。
 fn validate_pinned_features(
     normalized_features: &Features,
     pinned_features: &BTreeMap<Feature, bool>,
@@ -261,6 +269,7 @@ fn validate_pinned_features(
         .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))
 }
 
+/// 将固定功能格式化为 `[key=value, ...]` 形式，用于错误提示。
 fn feature_requirements_display(feature_requirements: &BTreeMap<Feature, bool>) -> String {
     let values = feature_requirements
         .iter()
@@ -269,6 +278,7 @@ fn feature_requirements_display(feature_requirements: &BTreeMap<Feature, bool>) 
     format!("[{}]", values.join(", "))
 }
 
+/// 解析托管的功能要求：跳过或警告已移除、旧版及未知的键，返回有效的固定功能映射。
 fn parse_feature_requirements(
     feature_requirements: FeatureRequirementsToml,
     source: &RequirementSource,
@@ -337,6 +347,7 @@ fn parse_feature_requirements(
     pinned_features
 }
 
+/// 记录功能要求警告日志，并在提供收集器时将其加入启动警告列表。
 fn push_feature_requirement_warning(
     startup_warnings: &mut Option<&mut Vec<String>>,
     message: String,
@@ -347,6 +358,7 @@ fn push_feature_requirement_warning(
     }
 }
 
+/// 收集配置文件中显式设置的功能项（路径、功能、取值）。
 fn explicit_feature_settings_in_config(cfg: &ConfigToml) -> Vec<(String, Feature, bool)> {
     let mut explicit_settings = Vec::new();
 
@@ -367,6 +379,7 @@ fn explicit_feature_settings_in_config(cfg: &ConfigToml) -> Vec<(String, Feature
     explicit_settings
 }
 
+/// 解析运行时认证模式：托管要求优先，与配置冲突时报错，否则使用配置值或默认值。
 pub(crate) fn resolve_runtime_auth_mode(
     cfg: &ConfigToml,
     requirements: Option<&Sourced<FeatureRequirementsToml>>,
@@ -398,6 +411,7 @@ pub(crate) fn resolve_runtime_auth_mode(
     Ok(configured.unwrap_or_default())
 }
 
+/// 校验 config.toml 中显式设置的功能项是否与托管要求冲突。
 pub(crate) fn validate_explicit_feature_settings_in_config_toml(
     cfg: &ConfigToml,
     feature_requirements: Option<&Sourced<FeatureRequirementsToml>>,
@@ -441,6 +455,7 @@ pub(crate) fn validate_explicit_feature_settings_in_config_toml(
     Ok(())
 }
 
+/// 校验 config.toml 构造出的功能集合能否满足托管功能要求。
 pub(crate) fn validate_feature_requirements_in_config_toml(
     cfg: &ConfigToml,
     feature_requirements: Option<&Sourced<FeatureRequirementsToml>>,

@@ -1,4 +1,4 @@
-//! Metrics derived from loaded configuration at session start.
+//! 会话启动时，基于已加载配置派生的指标。
 
 use super::Config;
 use codex_config::ConfigLayerSource;
@@ -7,6 +7,7 @@ use codex_features::FEATURES;
 use codex_features::Stage;
 use codex_otel::SessionTelemetry;
 
+/// 上报会话启动指标：对每个未移除且取值偏离默认值的功能，记录其状态计数。
 pub(crate) fn emit_session_start_metrics(config: &Config, telemetry: &SessionTelemetry) {
     for feature in FEATURES {
         if matches!(feature.stage, Stage::Removed) {
@@ -27,7 +28,7 @@ pub(crate) fn emit_session_start_metrics(config: &Config, telemetry: &SessionTel
     crate::windows_system_config::emit_namespace_squatting_probe();
 }
 
-/// Report saved opt-outs even when a higher-precedence session setting overrides them.
+/// 即使已保存的关闭设置被更高优先级的会话设置覆盖，也会上报这些旧版多代理关闭来源（用户、项目、托管要求）。
 pub(crate) fn legacy_multi_agent_disabled_sources(layers: &ConfigLayerStack) -> Vec<&'static str> {
     let mut user = None;
     let mut project = None;
